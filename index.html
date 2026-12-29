@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minutes to Midnight</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTAiIGZpbGw9IiMxNzE5MWEiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZThlNmRmIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNMzIgMzJWMTQiIHN0cm9rZT0iI2U4ZTZkZiIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHBhdGggZD0iTTMyIDMyTDIxLjUgMTYuNSIgc3Ryb2tlPSIjYzk1NzRkIiBzdHJva2Utd2lkdGg9IjUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSI0IiBmaWxsPSIjZThlNmRmIi8+PC9zdmc+Cg==">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,500&family=Source+Sans+3:wght@400;600&display=swap">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}
 /* Layout: archive-style public site; photographic bands drawn as original SVG, rectangular panels, sidebar dashboard. Single dark look. */
@@ -70,6 +71,8 @@ footer a,footer span.ph{margin-right:18px;display:inline-block}
 nav>a,.drop>button{display:block;line-height:1.5;margin:0;text-align:left}
 nav>.btn{padding:6px 14px}
 nav>a.btn{text-align:center}
+.mark{display:flex;align-items:center;gap:10px;min-width:0}.mark img{width:40px;height:40px;object-fit:contain;flex:none}
+@media(max-width:420px){.mark{font-size:1.05rem;letter-spacing:.08em}.mark img{width:34px;height:34px}}
 </style></head><body>
 <header><div class="wrap" id="hdr"></div></header>
 <main id="app"></main>
@@ -351,7 +354,7 @@ function dashboard(s){
 const route=()=>{const h=location.hash.slice(1)||'home';const i=h.indexOf('-');return i<0?[h,'']:[h.slice(0,i),h.slice(i+1)]};
 let chrome=function(p){
  const u=user(),on=x=>p===x?'on':'';
- $('#hdr').innerHTML=`<a class="mark" href="#home">${db.settings.logo?`<img src="${esc(db.settings.logo)}" alt="Minutes to Midnight" style="height:40px;display:block">`:'MINUTES TO MIDNIGHT'}</a><button class="btn" id="burger" data-act="burger">Menu</button><nav id="nav">
+ $('#hdr').innerHTML=`<a class="mark" href="#home">${db.settings.logo?`<img src="${esc(db.settings.logo)}" alt="">`:''}<span>MINUTES TO MIDNIGHT</span></a><button class="btn" id="burger" data-act="burger">Menu</button><nav id="nav">
  <a href="#home" class="${on('home')}">Home</a><div class="drop"><button data-act="drop" class="${['factions','faction','recruitment'].includes(p)?'on':''}">Official Factions ▾</button><div class="menu"><a href="#factions">Faction Directory</a><a href="#recruitment">Faction Recruitment</a></div></div>
  <a href="#lore" class="${on('lore')}">Lore & Events</a><a href="#staff" class="${on('staff')}">Management Staff</a><a href="#reports" class="${on('reports')}">Player Reports</a>${link(db.settings.discord,'Join Our Discord')}
  ${u?`<div class="drop"><button data-act="drop" class="${p==='dash'||p==='account'?'on':''}">${esc(u.name)} ▾</button><div class="menu"><a href="#account">Your account</a>${permsOf(u).size?'<a href="#dash-overview">Staff Dashboard</a>':''}<a href="#signin">Switch demo account</a><button data-act="signout">Sign out</button></div></div>`:'<a class="btn primary" href="#signin">Sign In</a>'}</nav>`;
@@ -549,7 +552,8 @@ actions.signin=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'
 actions.signout=async()=>{await sb.auth.signOut();await load();location.hash='home';render()};
 pages.signin=()=>sec(`<h1>Sign In</h1><p>Sign in with your Discord account. We receive your Discord name and account details needed to sign you in.</p><button class="btn primary" data-act="signin">Continue with Discord</button>`);
 const baseChrome=chrome;
-chrome=p=>{baseChrome(p);document.querySelectorAll('.menu a[href="#signin"]').forEach(a=>a.remove())};
+const defaultIcon=$('#favicon')?.getAttribute('href');
+chrome=p=>{baseChrome(p);const ic=$('#favicon');if(ic)ic.setAttribute('href',db.settings.logo||defaultIcon);document.querySelectorAll('.menu a[href="#signin"]').forEach(a=>a.remove())};
 $('#app').innerHTML=sec(empty('Loading…'));
 load().then(render).catch(e=>{$('#app').innerHTML=sec(empty('The site could not reach its database. '+esc(e.message)))});
 </script>
