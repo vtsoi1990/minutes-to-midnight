@@ -157,9 +157,9 @@ const fac=id=>db.factions.find(f=>f.id===id);
 const liveF=()=>db.factions.filter(f=>f.published&&!f.archived);
 const badge=f=>f.logo?`<img class="insignia" src="${esc(f.logo)}" alt="">`:`<div class="insignia" aria-hidden="true">${esc(f.abbr.slice(0,2))}</div>`;
 const facCard=f=>`<article class="panel ${al(f.alliance)}">${f.cover?`<img class="cover" src="${esc(f.cover)}" alt="">`:''}<div class="row" style="flex-wrap:nowrap">${badge(f)}<h4 style="margin:0">${esc(f.name)}</h4></div>
-<p class="small" style="margin-top:10px"><span class="pill ${al(f.alliance)}">${esc(f.alliance)}</span> <span class="pill">${esc(f.nation)}</span> <span class="pill">${esc(f.status)}</span> ${f.example?'<span class="pill">Example entry</span>':''}</p><p>${esc(f.short)}</p><a class="btn" href="#faction-${f.id}">View profile</a></article>`;
+<p class="small" style="margin-top:10px"><span class="pill ${al(f.alliance)}">${esc(f.alliance)}</span> <span class="pill">${esc(f.nation)}</span> <span class="pill">${esc(f.status)}</span> ${f.example?'<span class="pill">Example entry</span>':''}</p><p>${esc(f.short)}</p><a class="btn" href="#faction-${esc(f.id)}">View profile</a></article>`;
 const liveAds=()=>db.ads.filter(a=>a.state==='live'&&fac(a.faction)&&!fac(a.faction).archived).sort((a,b)=>b.t-a.t);
-const adCard=a=>{const f=fac(a.faction);return `<article class="panel ${al(f.alliance)}"><div class="row" style="flex-wrap:nowrap">${badge(f)}<div><h4 style="margin:0">${esc(a.title)}</h4><a href="#faction-${f.id}">${esc(f.name)}</a></div></div>
+const adCard=a=>{const f=fac(a.faction);return `<article class="panel ${al(f.alliance)}"><div class="row" style="flex-wrap:nowrap">${badge(f)}<div><h4 style="margin:0">${esc(a.title)}</h4><a href="#faction-${esc(f.id)}">${esc(f.name)}</a></div></div>
 <p class="small muted" style="margin-top:8px">${esc(f.nation)}, ${esc(f.alliance)}. ${esc(a.status)}. ${fmt(a.t)}. Recruiter: ${esc(a.by)}</p><p>${esc(a.desc)}</p><p><b>Positions:</b> ${esc(a.positions)}<br><b>Requirements:</b> ${esc(a.reqs)}</p>${link(a.discord,'Faction Discord')}</article>`};
 const pubLore=()=>db.lore.filter(l=>l.state==='published').sort((a,b)=>a.date.localeCompare(b.date));
 const rich=t=>String(t||'').split(/\n\s*\n/).map(b=>b.startsWith('## ')?`<h4>${esc(b.slice(3))}</h4>`:`<p>${esc(b).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>')}</p>`).join('');
@@ -172,10 +172,11 @@ const STATUS=['Open','Selective','Closed','Pending Approval'];
 const CATS=['Harassment or bullying','Cheating or exploiting','Discrimination','Inappropriate behaviour','Intentional disruption of gameplay','Abuse of authority','Staff misconduct','Faction misconduct','Other rule violations'];
 const F={};
 const pages={
+notfound(){return sec('<h1>Page not found</h1><p>That page does not exist or has moved.</p><a class="btn primary" href="#home">Back to the home page</a>')},
 home(){
  const latest=[['Lore',pubLore().sort((a,b)=>b.publishedAt-a.publishedAt).slice(0,2).map(l=>`<a href="#lore">${esc(l.title)}</a>`),'No lore published yet.'],
   ['Upcoming events',pubEvents().filter(e=>e.status==='Upcoming').slice(0,3).map(e=>`<a href="#lore">${esc(e.title)}</a><br><span class="small muted">${fmt(e.when)}</span>`),'No events announced.'],
-  ['New factions',liveF().filter(f=>!f.example&&f.recognised).sort((a,b)=>b.recognised.localeCompare(a.recognised)).slice(0,3).map(f=>`<a href="#faction-${f.id}">${esc(f.name)}</a>`),'The official roster has not been announced.'],
+  ['New factions',liveF().filter(f=>!f.example&&f.recognised).sort((a,b)=>b.recognised.localeCompare(a.recognised)).slice(0,3).map(f=>`<a href="#faction-${esc(f.id)}">${esc(f.name)}</a>`),'The official roster has not been announced.'],
   ['Recruiting now',liveAds().slice(0,3).map(a=>`<a href="#recruitment">${esc(a.title)}</a>`),'No adverts posted yet.']];
  const side=(k,c,a,t,p)=>band(k,`<h3>${t}</h3><p>${p}</p><a class="btn ${c}" href="#factions" data-act="side" data-v="${a}">View ${a} factions</a>`,c);
  return band('wall',`<h1>MINUTES TO MIDNIGHT</h1><p class="tag">The Cold War has gone hot.</p><p>${esc(db.settings.intro)}</p><div class="row">${link(db.settings.discord,'Join Our Community','btn primary')}<a class="btn" href="#lore">Discover Our Lore</a></div>`,'hero')
@@ -220,11 +221,12 @@ staff(){
 },
 reports(){
  if(F.ref)return sec(`<div class="panel"><h2>${window.MTM?'Report received':'Demo report recorded'}</h2><p>Reference <b>${esc(F.ref)}</b></p><p>${window.MTM?'Your report has been received. Keep this reference.':'<b>No moderator has received this.</b> It exists only in your browser so you can test the dashboard. For a real incident, contact a moderator directly.'}</p><button class="btn" data-act="anotherReport">Fill in another</button></div>`);
+ const today=new Date().toLocaleDateString('en-CA'),uname='required minlength="3" maxlength="20" pattern="[A-Za-z0-9]+(_[A-Za-z0-9]+)?" title="3 to 20 letters or numbers, with at most one underscore in the middle"';
  const inp=(n,l,extra='required',type='text')=>`<div><label for="r-${n}">${l}</label><input id="r-${n}" name="${n}" type="${type}" maxlength="200" ${extra}></div>`;
  return band('command',`<h1>Player Reports</h1><p>Reports help keep the community respectful, fair and enjoyable. Only authorised moderators can read them.</p>`)
  +sec(`${window.MTM?(db.settings.reportsOpen==='open'?'':'<div class="panel" style="margin-bottom:24px"><b>Reports are not open yet.</b> Please contact a moderator directly.</div>'):'<div class="panel" style="border-color:var(--red);margin-bottom:24px"><b>Preview only. This form does not send anything.</b> Please use made-up details and do not attach real evidence.</div>'}
- <form id="reportForm" class="form">${inp('reporter','Your Roblox username')}${inp('reporterDc','Your Discord username (optional)','')}${inp('target','Reported player’s Roblox username')}${inp('targetDc','Reported player’s Discord (if known)','')}
- <div><label for="r-cat">Report category</label><select id="r-cat" name="cat" required>${opts([['','Choose one'],...CATS])}</select></div>${inp('date','Date of incident','required','date')}${inp('time','Approximate time','required','time')}${inp('place','Location or server')}
+ <form id="reportForm" class="form">${inp('reporter','Your Roblox username',uname)}${inp('reporterDc','Your Discord username (optional)','')}${inp('target','Reported player’s Roblox username',uname)}${inp('targetDc','Reported player’s Discord (if known)','')}
+ <div><label for="r-cat">Report category</label><select id="r-cat" name="cat" required>${opts([['','Choose one'],...CATS])}</select></div>${inp('date','Date of incident',`required max="${today}"`,'date')}${inp('time','Approximate time','required','time')}${inp('place','Location or server')}
  <div class="full"><label for="r-desc">What happened</label><textarea id="r-desc" name="desc" required minlength="20" maxlength="4000"></textarea></div>
  <div class="full"><label for="r-links">Evidence links (https)</label><textarea id="r-links" name="links" maxlength="1000"></textarea></div>
  <div class="full"><label for="r-file">Evidence image (optional, under 5 MB)</label><input id="r-file" name="file" type="file" accept="image/png,image/jpeg,image/webp"></div>
@@ -249,7 +251,7 @@ const field=(name,label,val='',type='text',extra='')=>`<div class="${type==='are
 const select=(name,label,list,val)=>`<div><label for="e-${name}">${label}</label><select id="e-${name}" name="${name}">${opts(list,val)}</select></div>`;
 const editor=(kind,inner,buttons)=>`<form class="panel form" id="editForm" data-kind="${kind}">${inner}<div class="full row">${buttons||'<button class="btn primary" value="save">Save</button>'}<button type="button" class="btn" data-act="cancel">Cancel</button></div><div class="full" id="preview"></div></form>`;
 const table=(head,rows,none)=>rows.length?`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:empty(none);
-const act=(a,v,label,cls='')=>`<button type="button" class="btn ${cls}" data-act="${a}" data-v="${v}">${label}</button>`;
+const act=(a,v,label,cls='')=>`<button type="button" class="btn ${cls}" data-act="${a}" data-v="${esc(v)}">${label}</button>`;
 const newBtn=(k,l)=>`<p>${act('edit',k+':new',l,'primary')}</p>`;
 const isEd=k=>edit&&edit.kind===k;
 const cooldown=f=>{const next=f.lastPost?f.lastPost+db.settings.cooldown*36e5:0,left=Math.max(0,next-Date.now());return{next,left,ok:!left&&!f.suspended&&!f.archived}};
@@ -282,7 +284,7 @@ recruitment(){
  const ads=db.ads.filter(a=>mod||can('rec.remove')||a.faction===u.faction);
  h+=`<h3 style="margin-top:24px">Posting history</h3>${table(['Advert','Faction','Posted','State','Actions'],ads.map(a=>[esc(a.title),esc(fac(a.faction)?.abbr||'Removed'),fmt(a.t),a.state,a.state==='live'?`<div class="row">${mine&&a.faction===u.faction?act('edit','ad:'+a.id,'Edit')+act('withdraw',a.id,'Withdraw'):''}${can('rec.remove')?act('removeAd',a.id,'Remove','danger'):''}</div>`:'']),'No adverts yet.')}`;
  if(can('rec.suspend'))h+=`<h3 style="margin-top:24px">Advertising privileges</h3>${table(['Faction','Status',''],db.factions.filter(f=>!f.archived).map(f=>[esc(f.abbr),f.suspended?'Suspended':'Allowed',act('suspendF',f.id,f.suspended?'Reinstate':'Suspend')]),'')}`;
- if(can('rec.settings'))h+=`<h3 style="margin-top:24px">Cooldown</h3><div class="row"><label for="cdh">Hours between adverts</label><input id="cdh" type="number" min="6" max="168" value="${db.settings.cooldown}" style="width:100px">${act('saveCd','x','Save')}</div>`;
+ if(can('rec.settings'))h+=`<h3 style="margin-top:24px">Cooldown</h3><div class="row"><label for="cdh">Hours between adverts</label><input id="cdh" type="number" min="6" max="168" value="${esc(db.settings.cooldown)}" style="width:100px">${act('saveCd','x','Save')}</div>`;
  return h;
 },
 lore(){
@@ -296,7 +298,7 @@ lore(){
 events(){
  if(isEd('event')){const e=db.events.find(x=>x.id===edit.id)||{status:'Upcoming'};
   return editor('event',field('title','Title',e.title,'text','required')+field('when','Real-world date and time',e.when,'datetime-local','required')+select('status','Status',['Upcoming','Ongoing','Completed',...(can('ev.cancel')||e.status==='Cancelled'?['Cancelled']:[])],e.status)+field('factions','Participating factions',e.factions)+field('link','Registration or Discord link',e.link,'url')+field('image','Image',e.image,'file')+field('desc','Description',e.desc,'area','required'),`<button class="btn" value="draft">Save draft</button>${can('ev.publish')?'<button class="btn primary" value="published">Publish</button>':''}`);}
- return (can('ev.create')?newBtn('event','New event'):'')+table(['Event','When','State','Actions'],db.events.map(e=>[esc(e.title),fmt(e.when),`${e.state}, ${e.status}`,`<div class="row">${can('ev.edit')?act('edit','event:'+e.id,'Edit'):''}${can('ev.archive')&&e.state!=='archived'?act('archiveEv',e.id,'Archive'):''}</div>`]),'No events yet.');
+ return (can('ev.create')?newBtn('event','New event'):'')+table(['Event','When','State','Actions'],db.events.map(e=>[esc(e.title),fmt(e.when),`${esc(e.state)}, ${esc(e.status)}`,`<div class="row">${can('ev.edit')?act('edit','event:'+e.id,'Edit'):''}${can('ev.archive')&&e.state!=='archived'?act('archiveEv',e.id,'Archive'):''}</div>`]),'No events yet.');
 },
 reports(){
  const r=isEd('report')&&visibleReports().find(x=>x.id===edit.id);
@@ -305,7 +307,7 @@ reports(){
   +editor('report',select('mod','Assigned moderator',[['','Unassigned'],...mods.map(u=>[u.id,u.name])],r.mod)+select('status','Status',RSTAT.filter(s=>s===r.status||(s==='Escalated'?can('mod.escalate'):['Resolved','Dismissed','Closed'].includes(s)?can('mod.close'):true)),r.status)+field('resolution','Resolution',r.resolution,'area')+field('note','Add internal note','','area'))
   +`<h4>Internal notes</h4>${r.notes.map(n=>`<p><span class="small muted">${fmt(n.t)}, ${esc(n.who)}</span><br>${esc(n.text)}</p>`).join('')||'<p class="muted">No notes.</p>'}`;}
  const l=visibleReports().filter(r=>(!F.rs||r.status===F.rs)&&(!F.rq||(r.id+r.reporter+r.target+r.cat).toLowerCase().includes(F.rq.toLowerCase())));
- return `<p class="muted">${window.MTM?'':'Test reports from this browser only. '}Retention setting: ${db.settings.retention} days after closure.</p><div class="filters"><input id="rq" data-f="rq" placeholder="Search" aria-label="Search reports" value="${esc(F.rq||'')}"><select data-f="rs" aria-label="Status">${opts([['','All statuses'],...RSTAT],F.rs)}</select></div>`+table(['Reference','Category','Reported','Status',''],l.map(r=>[esc(r.id),esc(r.cat),esc(r.target),r.status,`<div class="row">${act('edit','report:'+r.id,'Open')}${can('mod.manage')&&r.status==='Closed'?act('delReport',r.id,edit?.confirm===r.id?'Confirm delete':'Delete','danger'):''}</div>`]),'No reports. Submit a test one from the Player Reports page.');
+ return `<p class="muted">${window.MTM?'':'Test reports from this browser only. '}Retention setting: ${esc(db.settings.retention)} days after closure.</p><div class="filters"><input id="rq" data-f="rq" placeholder="Search" aria-label="Search reports" value="${esc(F.rq||'')}"><select data-f="rs" aria-label="Status">${opts([['','All statuses'],...RSTAT],F.rs)}</select></div>`+table(['Reference','Category','Reported','Status',''],l.map(r=>[esc(r.id),esc(r.cat),esc(r.target),r.status,`<div class="row">${act('edit','report:'+r.id,'Open')}${can('mod.manage')&&r.status==='Closed'?act('delReport',r.id,edit?.confirm===r.id?'Confirm delete':'Delete','danger'):''}</div>`]),'No reports. Submit a test one from the Player Reports page.');
 },
 staff(){
  if(isEd('staff')){const s=db.staff.find(x=>x.id===edit.id)||{};
@@ -316,7 +318,7 @@ users(){
  if(isEd('user')){const u=db.users.find(x=>x.id===edit.id)||{roles:['std'],extra:[],name:''};const eff=permsOf({...u,suspended:false});const mine=permsOf(user());const top=rank(user());const self=u.id===me;
   const assign=can('staff.assign')&&!self,perms=can('staff.perms')&&!self;
   return editor('user',field('name','Display name',u.name,'text',can('staff.users')||self?'required':'readonly')
-  +`<fieldset class="full"><legend>Roles</legend>${db.roles.map(r=>`<label><input type="checkbox" name="role" value="${r.id}" ${u.roles.includes(r.id)?'checked':''} ${assign&&(top===100||(r.rank<top&&r.perms.every(p=>mine.has(p))))?'':'disabled'}>${esc(r.name)}</label>`).join('')}</fieldset>`
+  +`<fieldset class="full"><legend>Roles</legend>${db.roles.map(r=>`<label><input type="checkbox" name="role" value="${esc(r.id)}" ${u.roles.includes(r.id)?'checked':''} ${assign&&(top===100||(r.rank<top&&r.perms.every(p=>mine.has(p))))?'':'disabled'}>${esc(r.name)}</label>`).join('')}</fieldset>`
   +`<fieldset class="full"><legend>Individual permissions</legend><div class="grid">${permBoxes(u.extra,p=>!perms||!mine.has(p))}</div></fieldset>`
   +`<div class="full"><label><input type="checkbox" name="confirm">I confirm any change to administrative access</label></div><div class="full small muted">Effective permissions now: ${[...eff].map(p=>Object.values(PERMS).find(g=>g[p])?.[p]).join(', ')||'None'}${u.suspended?' (suspended)':''}${self?'<br>You cannot change your own roles or permissions.':''}</div>`);}
  return (can('staff.users')&&!window.MTM?newBtn('user','New demo account'):'')+table(['Account','Roles','Access',''],db.users.map(u=>[esc(u.name),u.roles.map(r=>esc(db.roles.find(x=>x.id===r)?.name)).join(', '),u.suspended?'Suspended':permsOf(u).size+' permissions',`<div class="row">${rank(u)<rank(user())||rank(user())===100?act('edit','user:'+u.id,'Manage'):''}${can('staff.suspend')&&u.id!==me&&rank(u)<rank(user())?act('suspendU',u.id,u.suspended?'Restore access':'Suspend'):''}</div>`]),'');
@@ -362,17 +364,24 @@ function render(){
  if(key!==last){edit=null;Object.keys(F).forEach(k=>{if(!(k==='alliance'&&F._keep))delete F[k]});last=key;window.scrollTo(0,0);}
  chrome(p);
  const act=document.activeElement,id=act&&act.id,pos=act&&act.selectionStart;
- $('#app').innerHTML=p==='dash'?dashboard(a):(pages[p]||pages.home)(a);
+ $('#app').innerHTML=p==='dash'?dashboard(a):(Object.prototype.hasOwnProperty.call(pages,p)?pages[p]:pages.notfound)(a);
  if(id&&$('#app #'+CSS.escape(id))){const el=$('#'+CSS.escape(id));el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}
 }
 let commit=m=>{save();render();if(m)toast(m)};
+function reportProblem(d){
+ const v=k=>String(d.get(k)||'').trim();
+ if(['reporter','target','place','desc'].some(k=>!v(k)))return 'Please fill in every required field.';
+ if(v('desc').length<20)return 'Please describe what happened in at least 20 characters.';
+ if(v('links')&&!v('links').split(/\s+/).every(u=>/^https:\/\/\S+$/i.test(u)))return 'Evidence links must start with https://';
+ return '';
+}
 async function image(file){
  if(!file||!file.size)return null;
  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>5e6)throw new Error('Use a PNG, JPEG or WebP image under 5 MB.');
  const b=await createImageBitmap(file),k=Math.min(1,1100/b.width),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/webp',.75);
 }
 const actions={
- nolink:()=>toast('This link has not been set yet. The owner can add it in Website Settings.'),
+ nolink:()=>toast('This link is coming soon.'),
  burger:()=>$('#nav').classList.toggle('open'),
  drop:(v,el)=>el.parentNode.classList.toggle('open'),
  side:v=>{F.alliance=v;F._keep=1;setTimeout(()=>delete F._keep,100)},
@@ -443,6 +452,7 @@ async function submitEdit(form,mode){
 }
 document.addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target;
+ if(f.id==='reportForm'){const bad=reportProblem(new FormData(f));if(bad)return toast(bad)}
  try{
   if(f.id==='editForm')await submitEdit(f,e.submitter?.value||'save');
   if(f.id==='profileForm'){const d=new FormData(f);Object.assign(user(),{name:d.get('name').trim(),roblox:d.get('roblox').trim()});commit('Profile saved.')}
@@ -498,10 +508,10 @@ async function load(){
  db={settings:{...base.settings,...omit(s,['categories'])},categories:s.categories||base.categories,
   roles:roles.map(r=>({id:r.id,name:r.name,desc:r.descr,rank:r.rank,perms:r.perms})).sort((a,b)=>b.rank-a.rank),
   users:profiles.map(p=>({...p})),
-  factions:factions.map(f=>({...f.data,id:f.id,published:f.published,archived:f.archived,suspended:f.suspended,lastPost:ms(f.last_post)})),
+  factions:factions.map(f=>({abbr:'',name:'',...f.data,id:f.id,published:f.published,archived:f.archived,suspended:f.suspended,lastPost:ms(f.last_post)})),
   ads:ads.map(a=>({...a.data,id:a.id,faction:a.faction_id,state:a.state,t:ms(a.created_at),by:a.author_name})),
-  lore:lore.map(l=>({...l.data,id:l.id,state:l.state,owner:l.owner,author:l.author_name,publishedAt:ms(l.published_at)})),
-  events:events.map(e=>({...e.data,id:e.id,state:e.state})),
+  lore:lore.map(l=>({date:'',title:'',...l.data,id:l.id,state:l.state,owner:l.owner,author:l.author_name,publishedAt:ms(l.published_at)})),
+  events:events.map(e=>({when:'',...e.data,id:e.id,state:e.state})),
   staff:staff.sort((a,b)=>a.sort-b.sort).map(x=>({...x.data,id:x.id})),
   reports:reports.map(r=>({...r.data,id:r.id,cat:r.category,status:r.status,mod:r.assigned,resolution:r.resolution,notes:r.notes,t:ms(r.created_at)})).sort((a,b)=>b.t-a.t),
   audit:audit.map(a=>({t:ms(a.at),who:a.who,action:a.action,target:a.target,change:a.change})).sort((a,b)=>b.t-a.t)};
