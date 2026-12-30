@@ -27,7 +27,7 @@ nav>a.on,.drop>button.on{color:var(--text);border-color:var(--olive)}
 .menu a,.menu button{display:block;width:100%;text-align:left;padding:10px 14px;text-decoration:none;background:none;border:0;color:var(--text);font:inherit;cursor:pointer}
 .menu a:hover,.menu button:hover{background:var(--line)}
 #burger{display:none}
-@media(max-width:940px){#burger{display:inline-block}header nav{display:none;width:100%;flex-direction:column;align-items:stretch;padding-bottom:10px}header nav.open{display:flex}.menu{position:static;left:0!important}}
+@media(max-width:1220px){#burger{display:inline-block}header nav{display:none;width:100%;flex-direction:column;align-items:stretch;padding-bottom:10px}header nav.open{display:flex}.menu{position:static;left:0!important}}
 .btn{display:inline-block;padding:9px 18px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:600 1rem var(--head);letter-spacing:.05em;text-decoration:none;cursor:pointer}
 .btn:hover{border-color:var(--mute)}.btn.primary{background:#596040;border-color:var(--olive)}.btn.nato{border-color:var(--nato)}.btn.pact{border-color:var(--pact)}.btn.danger{border-color:var(--red)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -73,6 +73,15 @@ nav>.btn{padding:6px 14px}
 nav>a.btn{text-align:center}
 .mark{display:flex;align-items:center;gap:10px;min-width:0}.mark img{width:40px;height:40px;object-fit:contain;flex:none}
 @media(max-width:420px){.mark{font-size:1.05rem;letter-spacing:.08em}.mark img{width:34px;height:34px}}
+.rm-key{display:grid;gap:8px 24px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin-bottom:32px}.rm-key>div{display:flex;gap:10px;align-items:baseline}
+.rm-phase{margin-bottom:20px}.rm-phase progress{appearance:none;display:block;width:100%;height:6px;border:0;background:var(--line)}.rm-phase progress::-webkit-progress-bar{background:var(--line)}.rm-phase progress::-webkit-progress-value{background:var(--olive)}.rm-phase progress::-moz-progress-bar{background:var(--olive)}
+.rm-items{list-style:none;margin:12px 0 0;padding:0}.rm-items li{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.rm-items li>b,.rm-items li>div:first-child{flex:1 1 220px;min-width:0}.rm-items select{width:auto}
+.pill.st0{color:var(--mute)}.pill.st1{color:var(--nato);border-color:var(--nato)}.pill.st2{color:#d8b566;border-color:#d8b566}.pill.st3{color:#b79bcb;border-color:#b79bcb}.pill.st4{color:#9fc183;border-color:#9fc183}.pill.st5{color:var(--pact);border-color:var(--pact)}
+header .wrap{max-width:1360px;gap:12px}
+header .mark{font-size:1.1rem;letter-spacing:.08em}
+header nav>a,header .drop>button{padding-left:7px;padding-right:7px;font-size:.95rem;white-space:nowrap}
+header nav>.btn{padding:6px 10px}
 </style></head><body>
 <header><div class="wrap" id="hdr"></div></header>
 <main id="app"></main>
@@ -352,15 +361,60 @@ function dashboard(s){
  return `<div class="wrap dash"><aside class="side">${allowed.map(x=>`<a href="#dash-${x[0]}" class="${x[0]===s?'on':''}">${x[1]}</a>`).join('')}</aside><div style="min-width:0">${cur?`<h2>${cur[1]}</h2>${dash[s]()}`:empty('Your account does not have access to this section.')}</div></div>`;
 }
 
+/* Roadmap. Stored inside website settings, so only accounts with "Edit website settings" can change it. */
+const RM=[['Not Started','Development has not begun.'],['Planning','Research and conceptual development.'],['In Development','Actively being developed.'],['Testing','Undergoing functionality and quality testing.'],['Completed','Finalised and approved by management.'],['On Hold','Temporarily suspended or delayed.']];
+/* Reading must never add the key: an unchanged roadmap must stay out of other people's settings saves. */
+const rm=()=>db.settings.roadmap||[];
+const rmIndex=s=>Math.max(0,RM.findIndex(x=>x[0]===s));
+const rmPill=s=>`<span class="pill st${rmIndex(s)}">${RM[rmIndex(s)][0]}</span>`;
+const rmFind=v=>{const [p,i]=String(v).split('/');const phase=rm().find(x=>x.id===p);return{phase,item:phase?.items.find(x=>x.id===i)}};
+const rmShift=(list,id,by)=>{const i=list.findIndex(x=>x.id===id),j=i+by;if(i<0||j<0||j>=list.length)return false;[list[i],list[j]]=[list[j],list[i]];return true};
+
+pages.roadmap=()=>band('command',`<h1>Roadmap</h1><p>What we are building, phase by phase. Plans can change as development goes on.</p>`)
++sec(`<div class="rm-key">${RM.map(([n,d])=>`<div>${rmPill(n)}<span class="small muted">${d}</span></div>`).join('')}</div>
+${rm().length?rm().map(p=>{const done=p.items.filter(i=>i.status==='Completed').length;return `<div class="panel rm-phase"><h2>${esc(p.title)}</h2>${p.desc?`<p>${esc(p.desc)}</p>`:''}${p.items.length?`<p class="small muted">${done} of ${p.items.length} completed</p><progress max="${p.items.length}" value="${done}" aria-label="Phase progress"></progress><ul class="rm-items">${p.items.map(i=>`<li><div><b>${esc(i.title)}</b>${i.desc?`<br><span class="small muted">${esc(i.desc)}</span>`:''}</div>${rmPill(i.status)}</li>`).join('')}</ul>`:'<p class="muted">Details to follow.</p>'}</div>`}).join(''):empty('The roadmap has not been published yet.')}`);
+
+SECTIONS.splice(SECTIONS.findIndex(x=>x[0]==='events')+1,0,['roadmap','Roadmap',()=>can('web.settings')]);
+dash.roadmap=()=>{
+ if(isEd('phase')){const p=rm().find(x=>x.id===edit.id)||{};
+  return editor('phase',field('title','Phase name',p.title,'text','required maxlength="80" placeholder="Phase 1: Foundations"')+field('desc','Description (optional)',p.desc,'area','maxlength="500"'));}
+ if(isEd('rmitem')){const {phase,item}=rmFind(edit.id);const i=item||{status:'Not Started'};
+  return editor('rmitem',field('title','Item name',i.title,'text','required maxlength="100"')+select('status','Status',RM.map(x=>x[0]),i.status)+select('phase','Phase',rm().map(p=>[p.id,p.title]),phase?.id)+field('desc','Details (optional)',i.desc,'area','maxlength="500"'));}
+ const del=(a,v,key)=>act(a,v,edit?.confirm===key?'Confirm delete':'Delete','danger');
+ return newBtn('phase','New phase')+(rm().map((p,n)=>`<div class="panel rm-phase"><h3>${esc(p.title)}</h3><div class="row">${act('edit',`rmitem:${p.id}/new`,'Add item','primary')}${act('edit','phase:'+p.id,'Edit phase')}${n?act('rmPhaseMove',p.id+'/-1','Move up'):''}${n<rm().length-1?act('rmPhaseMove',p.id+'/1','Move down'):''}${del('rmPhaseDel',p.id,p.id)}</div>
+ ${p.items.length?`<ul class="rm-items">${p.items.map((i,m)=>{const v=p.id+'/'+i.id;return `<li><b>${esc(i.title)}</b><div class="row"><select data-rmstatus="${esc(v)}" aria-label="Status of ${esc(i.title)}">${opts(RM.map(x=>x[0]),i.status)}</select>${act('edit','rmitem:'+v,'Edit')}${m?act('rmItemMove',v+'/-1','Up'):''}${m<p.items.length-1?act('rmItemMove',v+'/1','Down'):''}${del('rmItemDel',v,i.id)}</div></li>`}).join('')}</ul>`:'<p class="muted" style="margin-top:12px">No items in this phase yet.</p>'}</div>`).join('')||empty('No phases yet. Add your first one with the button above.'));
+};
+
+const rmActions={
+ rmPhaseMove:v=>{if(!need('web.settings'))return;const [p,by]=v.split('/');if(rmShift(rm(),p,+by))commit()},
+ rmItemMove:v=>{if(!need('web.settings'))return;const [p,i,by]=v.split('/');const {phase}=rmFind(p);if(phase&&rmShift(phase.items,i,+by))commit()},
+ rmPhaseDel:v=>confirmDel(v,'web.settings',()=>{log('Deleted roadmap phase',rm().find(x=>x.id===v)?.title);db.settings.roadmap=rm().filter(x=>x.id!==v)}),
+ rmItemDel:v=>{const {phase,item}=rmFind(v);if(item)confirmDel(item.id,'web.settings',()=>{log('Deleted roadmap item',item.title);phase.items=phase.items.filter(x=>x!==item)})}
+};
+function rmSubmit(kind,id,o){
+ if(!need('web.settings'))return false;
+ if(kind==='phase'){const old=rm().find(x=>x.id===id);
+  if(old)Object.assign(old,{title:o.title,desc:o.desc});else db.settings.roadmap=[...rm(),{id:uid(),title:o.title,desc:o.desc,items:[]}];
+  log('Saved roadmap phase',o.title);return true}
+ const {phase,item}=rmFind(id),to=rm().find(x=>x.id===o.phase);if(!to){toast('Choose a phase.');return false}
+ const next={id:item?.id||uid(),title:o.title,desc:o.desc,status:RM[rmIndex(o.status)][0]};
+ if(item&&phase===to)Object.assign(item,next);else{if(item)phase.items=phase.items.filter(x=>x!==item);to.items.push(next)}
+ log('Saved roadmap item',o.title);return true;
+}
+function rmStatus(v,status){
+ const {item}=rmFind(v);if(!item||!need('web.settings'))return render();
+ log('Roadmap status',item.title,item.status+' to '+status);item.status=RM[rmIndex(status)][0];commit('Status updated.');
+}
+
 let route=()=>{const h=location.hash.slice(1)||'home';const i=h.indexOf('-');return i<0?[h,'']:[h.slice(0,i),h.slice(i+1)]};
 let chrome=function(p){
  const u=user(),on=x=>p===x?'on':'';
  $('#hdr').innerHTML=`<a class="mark" href="#home">${db.settings.logo?`<img src="${esc(db.settings.logo)}" alt="">`:''}<span>MINUTES TO MIDNIGHT</span></a><button class="btn" id="burger" data-act="burger">Menu</button><nav id="nav">
  <a href="#home" class="${on('home')}">Home</a><div class="drop"><button data-act="drop" class="${['factions','faction','recruitment'].includes(p)?'on':''}">Official Factions ▾</button><div class="menu"><a href="#factions">Faction Directory</a><a href="#recruitment">Faction Recruitment</a></div></div>
- <a href="#lore" class="${on('lore')}">Lore & Events</a><a href="#staff" class="${on('staff')}">Management Staff</a><a href="#reports" class="${on('reports')}">Player Reports</a>${link(db.settings.discord,'Join Our Discord')}
+ <a href="#lore" class="${on('lore')}">Lore & Events</a><a href="#roadmap" class="${on('roadmap')}">Roadmap</a><a href="#staff" class="${on('staff')}">Management Staff</a><a href="#reports" class="${on('reports')}">Player Reports</a>${link(db.settings.discord,'Join Our Discord')}
  ${u?`<div class="drop"><button data-act="drop" class="${p==='dash'||p==='account'?'on':''}">${esc(u.name)} ▾</button><div class="menu"><a href="#account">Your account</a>${permsOf(u).size?'<a href="#dash-overview">Staff Dashboard</a>':''}<a href="#signin">Switch demo account</a><button data-act="signout">Sign out</button></div></div>`:'<a class="btn primary" href="#signin">Sign In</a>'}</nav>`;
  const s=db.settings;
- $('#ftr').innerHTML=`<div class="wrap"><h3>Minutes to Midnight</h3><p>Historical authenticity. Immersive warfare. Community driven.</p><p><a href="#home">Home</a><a href="#factions">Official Factions</a><a href="#recruitment">Faction Recruitment</a><a href="#lore">Lore & Events</a><a href="#staff">Management Staff</a><a href="#reports">Player Reports</a></p><p class="row">${link(s.discord,'Discord')}${link(s.roblox,'Roblox Group')}${link(s.game,'Play the game')}</p><p><a href="#info-rules">Community Rules</a><a href="#info-privacy">Privacy Policy</a><a href="#info-terms">Terms of Use</a><a href="#info-contact">Contact Information</a></p><p class="small muted">Minutes to Midnight is an independent fictional military gaming project inspired by historical events. It is not affiliated with NATO, any government, military organisation or political institution.</p></div>`;
+ $('#ftr').innerHTML=`<div class="wrap"><h3>Minutes to Midnight</h3><p>Historical authenticity. Immersive warfare. Community driven.</p><p><a href="#home">Home</a><a href="#factions">Official Factions</a><a href="#recruitment">Faction Recruitment</a><a href="#lore">Lore & Events</a><a href="#roadmap">Roadmap</a><a href="#staff">Management Staff</a><a href="#reports">Player Reports</a></p><p class="row">${link(s.discord,'Discord')}${link(s.roblox,'Roblox Group')}${link(s.game,'Play the game')}</p><p><a href="#info-rules">Community Rules</a><a href="#info-privacy">Privacy Policy</a><a href="#info-terms">Terms of Use</a><a href="#info-contact">Contact Information</a></p><p class="small muted">Minutes to Midnight is an independent fictional military gaming project inspired by historical events. It is not affiliated with NATO, any government, military organisation or political institution.</p></div>`;
 };
 let last='';
 function render(){
@@ -385,6 +439,7 @@ async function image(file){
  const b=await createImageBitmap(file),k=Math.min(1,1100/b.width),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/webp',.75);
 }
 const actions={
+ ...rmActions,
  nolink:()=>toast('This link is coming soon.'),
  burger:()=>$('#nav').classList.toggle('open'),
  drop:(v,el)=>el.parentNode.classList.toggle('open'),
@@ -452,6 +507,7 @@ async function submitEdit(form,mode){
   upsert(db.roles,id,r?{name:o.name,desc:o.desc,perms}:{name:o.name,desc:o.desc,perms,rank:Math.min(40,rank(user())-1)});log('Saved role',o.name,`${r?.perms.length||0} to ${perms.length} permissions`)}
  if(kind==='settings'){if(!need('web.settings','web.home','web.images'))return;
   for(const [k,v] of Object.entries(o)){if(k.startsWith('img_'))db.settings.images[k.slice(4)]=v;else db.settings[k]=v}log('Updated website settings','Website')}
+ if((kind==='phase'||kind==='rmitem')&&!rmSubmit(kind,id,o))return;
  edit=null;commit('Saved in this browser (demo).');
 }
 document.addEventListener('submit',async e=>{
@@ -478,6 +534,7 @@ document.addEventListener('click',e=>{
 const onFilter=e=>{const k=e.target.dataset.f;if(k){F[k]=e.target.value;render()}};
 document.addEventListener('change',e=>{
  onFilter(e);
+ if(e.target.dataset.rmstatus)rmStatus(e.target.dataset.rmstatus,e.target.value);
  const u=e.target.dataset.recruiter;
  if(u&&need('fac.recruiters')){const x=db.users.find(a=>a.id===u);x.faction=e.target.value;
   if(x.faction&&!x.roles.includes('recr'))x.roles.push('recr');if(!x.faction)x.roles=x.roles.filter(r=>r!=='recr');
