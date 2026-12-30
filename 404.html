@@ -744,7 +744,7 @@ pages.faq=()=>{
 const reports0=pages.reports;
 pages.reports=()=>reports0().replace('<form id="reportForm"',`<div class="panel" style="margin-bottom:24px">${user()?`Our Discord bot will DM you updates about your report: when it is received, who is assigned and the outcome. ${dmNeeds}`:'<p>Want updates by Discord DM? Sign in before you send your report.</p><button type="button" class="btn" data-act="signin">Sign in with Discord</button>'}</div><form id="reportForm"`);
 const dreports0=dash.reports;
-dash.reports=()=>(isEd('report')?'<p class="muted">Assigning a moderator, changing the status and writing an outcome are sent by Discord DM to a signed-in reporter after about 2 minutes. Internal notes are never sent.</p>':'')+dreports0();
+dash.reports=()=>(isEd('report')?'<p class="muted">Assigning a moderator, changing the status and writing an outcome are sent by Discord DM to a signed-in reporter as soon as you save. Internal notes are never sent.</p>':'')+dreports0();
 
 /* ---------- management staff and applications ---------- */
 pages.staff=()=>band('staff',`<h1>Management Staff</h1><p>Who is responsible for what. Website permissions are managed separately from these public titles.</p>${db.staff.some(openRole)?'<a class="btn primary" href="#apply">View open positions</a>':''}`)
@@ -795,7 +795,7 @@ dash.applications=()=>{
  const list=get('dapps',()=>sb.from('applications').select('*').order('created_at',{ascending:false}).limit(200));
  if(waiting(list))return waiting(list);
  const l=list.filter(a=>!F.as||a.status===F.as);
- return `<p class="muted">Changing a status sends the applicant a Discord DM after about 2 minutes, so you have time to correct a mis-click.</p><div class="filters"><select data-f="as" aria-label="Status">${opts([['','All statuses'],...ASTAT],F.as)}</select></div>`
+ return `<p class="muted">Changing a status sends the applicant a Discord DM straight away.</p><div class="filters"><select data-f="as" aria-label="Status">${opts([['','All statuses'],...ASTAT],F.as)}</select></div>`
  +(l.map(a=>`<div class="panel rm-phase"><h4>${esc(a.position)}</h4><p class="small muted">Discord: ${esc(a.applicant)} · Roblox: ${esc(a.roblox)} · ${day(a.created_at)}</p><div class="row"><select data-app="${esc(a.id)}" aria-label="Status of application from ${esc(a.applicant)}" style="width:auto">${opts(ASTAT,a.status)}</select>${act('delApp',a.id,edit?.confirm===a.id?'Confirm delete':'Delete','danger')}</div><details style="margin-top:12px"><summary>Read answers</summary>${(Array.isArray(a.answers)?a.answers:[]).map(x=>`<p style="margin-top:12px"><b>${esc(x.q)}</b><br>${esc(x.a).replace(/\n/g,'<br>')}</p>`).join('')}</details></div>`).join('')||empty('No applications yet.'));
 };
 const settings0=dash.settings;
@@ -845,7 +845,10 @@ document.addEventListener('submit',async e=>{
  finally{sending=false;if(button)button.disabled=false}
 });
 document.addEventListener('change',e=>{
- const id=e.target.dataset.app;if(id)write(sb.from('applications').update({status:e.target.value}).eq('id',id).select('id'),'Status updated.');
+ const id=e.target.dataset.app,status=e.target.value;
+ /* the DM goes out at once, so check before sending a final decision */
+ if(id&&['Accepted','Declined'].includes(status)&&!confirm(`Mark this application as ${status}? The applicant will be sent a DM straight away.`))return render();
+ if(id)write(sb.from('applications').update({status:e.target.value}).eq('id',id).select('id'),'Status updated.');
 });
 </script>
 </body></html>
