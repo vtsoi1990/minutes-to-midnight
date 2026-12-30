@@ -78,6 +78,7 @@ nav>a.btn{text-align:center}
 <main id="app"></main>
 <footer id="ftr"></footer>
 <div id="toast" role="status" hidden></div>
+<script>if(!location.hostname.endsWith("github.io")&&/./.test(location.pathname.slice(1))&&location.pathname.endsWith("/"))location.replace(location.pathname.replace(/\/+$/,""))</script>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script>const $=s=>document.querySelector(s);
@@ -351,7 +352,7 @@ function dashboard(s){
  return `<div class="wrap dash"><aside class="side">${allowed.map(x=>`<a href="#dash-${x[0]}" class="${x[0]===s?'on':''}">${x[1]}</a>`).join('')}</aside><div style="min-width:0">${cur?`<h2>${cur[1]}</h2>${dash[s]()}`:empty('Your account does not have access to this section.')}</div></div>`;
 }
 
-const route=()=>{const h=location.hash.slice(1)||'home';const i=h.indexOf('-');return i<0?[h,'']:[h.slice(0,i),h.slice(i+1)]};
+let route=()=>{const h=location.hash.slice(1)||'home';const i=h.indexOf('-');return i<0?[h,'']:[h.slice(0,i),h.slice(i+1)]};
 let chrome=function(p){
  const u=user(),on=x=>p===x?'on':'';
  $('#hdr').innerHTML=`<a class="mark" href="#home">${db.settings.logo?`<img src="${esc(db.settings.logo)}" alt="">`:''}<span>MINUTES TO MIDNIGHT</span></a><button class="btn" id="burger" data-act="burger">Menu</button><nav id="nav">
@@ -548,12 +549,31 @@ async function liveReport(f){
  const ref=await must(sb.rpc('submit_report',{d:o}));
  F.ref=ref;render();
 }
-actions.signin=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)};
-actions.signout=async()=>{await sb.auth.signOut();await load();location.hash='home';render()};
+actions.signin=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+(clean?'/':location.pathname)}});if(error)toast(error.message)};
+actions.signout=async()=>{await sb.auth.signOut();await load();go('home')};
 pages.signin=()=>sec(`<h1>Sign In</h1><p>Sign in with your Discord account. We receive your Discord name and account details needed to sign you in.</p><button class="btn primary" data-act="signin">Continue with Discord</button>`);
 const baseChrome=chrome;
 const defaultIcon=$('#favicon')?.getAttribute('href');
 chrome=p=>{baseChrome(p);const ic=$('#favicon');if(ic)ic.setAttribute('href',db.settings.logo||defaultIcon);document.querySelectorAll('.menu a[href="#signin"]').forEach(a=>a.remove())};
+/* Clean addresses (/staff rather than /#staff). GitHub Pages needs 404.html to be a copy of index.html.
+   The github.io address lives in a subfolder, so it keeps the # style. */
+const clean=!location.hostname.endsWith('github.io');
+const path=h=>h==='home'?'/':'/'+h;
+const go=h=>{if(!clean){location.hash=h;render();return}if(location.pathname!==path(h))history.pushState(null,'',path(h));render()};
+if(clean){
+ route=()=>{let h=location.pathname.slice(1).replace(/\/+$/,'');if(!h||h==='index.html')h='home';const i=h.indexOf('-');return i<0?[h,'']:[h.slice(0,i),h.slice(i+1)]};
+ const fromHash=()=>{const h=location.hash.slice(1);if(/^[A-Za-z0-9_-]+$/.test(h))history.replaceState(null,'',path(h)+location.search)};
+ const baseRender=render;
+ render=()=>{baseRender();document.querySelectorAll('a[href^="#"]').forEach(a=>a.setAttribute('href',path(a.getAttribute('href').slice(1))))};
+ addEventListener('popstate',render);
+ addEventListener('hashchange',()=>{fromHash();render()});
+ document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="/"]');
+  if(!a||a.target||a.getAttribute('href').startsWith('//')||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();go(a.getAttribute('href').slice(1)||'home');
+ });
+ fromHash();
+}
 $('#app').innerHTML=sec(empty('Loading…'));
 load().then(render).catch(e=>{$('#app').innerHTML=sec(empty('The site could not reach its database. '+esc(e.message)))});
 </script>
