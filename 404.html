@@ -149,7 +149,9 @@ const need=(...p)=>{if(can(...p))return true;toast('Your demo role does not have
 
 /* Original vector scenes, standing in until licensed period photographs are added */
 function scene(k){
- if(db.settings.images[k])return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${esc(db.settings.images[k])}" width="1200" height="500" preserveAspectRatio="xMidYMid slice" style="filter:grayscale(.7)"/></svg>`;
+ /* Roadmap and Staff use the Player Reports picture until they are given their own. */
+ const src=db.settings.images[k]||((k==='roadmap'||k==='staff')&&db.settings.images.command);
+ if(src)return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${esc(src)}" width="1200" height="500" preserveAspectRatio="xMidYMid slice" style="filter:grayscale(.7)"/></svg>`;
  const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
  const tank=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#0f1112"><rect x="0" y="30" width="150" height="28" rx="14"/><path d="M10 30l18-16h95l20 16z"/><path d="M48 14l8-18h48l14 18z"/><rect x="110" y="0" width="90" height="6"/></g>`;
  const man=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="#0f1112" d="M8 0a9 9 0 1 1 .1 0zM-2 12h22l6 40h-7l-3-20v68h-7l-2-36-3 36h-7V32l-4 22h-6z"/>`;
@@ -160,7 +162,7 @@ function scene(k){
  patrol:['#59646c',`<rect y="370" width="1200" height="130" fill="#202426"/>${man(720,250,1.3)}${man(830,265,1.15)}${man(930,240,1.4)}${man(1060,278,1)}<g stroke="#15181a" stroke-width="4">${rep(14,i=>`<path d="M${i*90} 330v80"/>`)}<path d="M0 345H1200M0 375H1200"/></g>`],
  command:['#38454c',`<g stroke="#6f8791" fill="none">${rep(6,i=>`<circle cx="880" cy="220" r="${40+i*45}"/>`)}<path d="M880 0v500M580 220h620"/></g><g fill="#121516">${rep(5,i=>`<rect x="${140+i*220}" y="370" width="170" height="130"/><circle cx="${225+i*220}" cy="350" r="28"/>`)}</g>`],
  east:['#5c4643',`<g fill="#281f1f">${rep(10,i=>`<rect x="${i*125}" y="${190+(i*67)%110}" width="112" height="320"/>`)}</g><g fill="#c49b7c" opacity=".35">${rep(60,i=>`<rect x="${(i*97)%1190}" y="${320+(i*31)%130}" width="8" height="12"/>`)}</g>${tank(720,395,1.2)}`]};
- const [sky,body]=s[k];return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1200" height="500" fill="${sky}"/>${body}</svg>`;
+ const [sky,body]=s[k]||s.command;return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1200" height="500" fill="${sky}"/>${body}</svg>`;
 }
 const band=(k,html,cls='')=>`<div class="band ${cls}">${scene(k)}<div class="wrap">${html}</div></div>`;
 const sec=(html,cls='')=>`<section class="${cls}"><div class="wrap">${html}</div></section>`;
@@ -229,7 +231,7 @@ lore(){
  +sec(`<h2>Community Events</h2><h3>Upcoming and ongoing</h3>${now.length?`<div class="grid">${now.map(evCard).join('')}</div>`:empty('No events have been announced.')}<h3 style="margin-top:32px">Previous</h3>${past.length?`<div class="grid">${past.map(evCard).join('')}</div>`:empty('No previous events yet.')}`);
 },
 staff(){
- return band('command',`<h1>Management Staff</h1><p>Who is responsible for what. Website permissions are managed separately from these public titles.</p>`)
+ return band('staff',`<h1>Management Staff</h1><p>Who is responsible for what. Website permissions are managed separately from these public titles.</p>`)
  +sec([...new Set(db.staff.map(s=>s.dept))].map(d=>`<h2 style="margin-top:28px">${esc(d)}</h2><div class="grid">${db.staff.filter(s=>s.dept===d).map(s=>`<div class="panel"><div class="row" style="flex-wrap:nowrap">${s.avatar?`<img class="insignia" src="${esc(s.avatar)}" alt="">`:'<div class="insignia" aria-hidden="true">—</div>'}<div><h4 style="margin:0">${esc(s.position)}</h4><span class="${s.name?'':'muted'}">${esc(s.name||'Position Vacant')}</span></div></div><p style="margin-top:10px">${esc(s.desc)}</p>${s.discord?`<p class="small muted">Discord: ${esc(s.discord)}</p>`:''}</div>`).join('')}</div>`).join(''));
 },
 reports(){
@@ -350,7 +352,7 @@ settings(){
  if(can('web.home')||all)h+=field('intro','Homepage introduction',s.intro,'area')+field('announce','Homepage announcement',s.announce,'area');
  if(all&&window.MTM)h+=select('reportsOpen','Player reports',[['closed','Closed'],['open','Open']],s.reportsOpen||'closed');
  if(all)h+=field('discord','Discord invite (https)',s.discord,'url')+field('roblox','Roblox group link',s.roblox,'url')+field('game','Game link',s.game,'url')+field('apply','Faction application link',s.apply,'url')+field('logo','Community logo',s.logo,'file')+field('retention','Report retention (days)',s.retention,'number','min="30"')+['rules','privacy','terms','contact'].map(k=>field(k,k[0].toUpperCase()+k.slice(1)+' page text',s[k],'area')).join('');
- if(can('web.images')||all)h+=['wall:Home hero','armour:Directory and NATO panel','east:Warsaw Pact panel','patrol:Recruitment','map:Lore','command:Staff and reports'].map(x=>{const [k,l]=x.split(':');return field('img_'+k,'Background: '+l,s.images[k],'file')}).join('')+'<p class="full small muted">Upload only public-domain or properly licensed photographs.</p>';
+ if(can('web.images')||all)h+=['wall:Home hero','armour:Directory and NATO panel','east:Warsaw Pact panel','patrol:Recruitment','map:Lore','command:Player Reports','staff:Management Staff','roadmap:Roadmap'].map(x=>{const [k,l]=x.split(':');return field('img_'+k,'Background: '+l,s.images[k],'file')}).join('')+'<p class="full small muted">Upload only public-domain or properly licensed photographs.</p>';
  return editor('settings',h);
 }};
 const permBoxes=(sel,dis)=>Object.entries(PERMS).map(([g,o])=>`<fieldset><legend>${g}</legend>${Object.entries(o).map(([k,l])=>`<label><input type="checkbox" name="perm" value="${k}" ${sel.includes(k)?'checked':''} ${dis(k)?'disabled':''}>${l}</label>`).join('')}</fieldset>`).join('');
@@ -370,7 +372,7 @@ const rmPill=s=>`<span class="pill st${rmIndex(s)}">${RM[rmIndex(s)][0]}</span>`
 const rmFind=v=>{const [p,i]=String(v).split('/');const phase=rm().find(x=>x.id===p);return{phase,item:phase?.items.find(x=>x.id===i)}};
 const rmShift=(list,id,by)=>{const i=list.findIndex(x=>x.id===id),j=i+by;if(i<0||j<0||j>=list.length)return false;[list[i],list[j]]=[list[j],list[i]];return true};
 
-pages.roadmap=()=>band('command',`<h1>Roadmap</h1><p>What we are building, phase by phase. Plans can change as development goes on.</p>`)
+pages.roadmap=()=>band('roadmap',`<h1>Roadmap</h1><p>What we are building, phase by phase. Plans can change as development goes on.</p>`)
 +sec(`<div class="rm-key">${RM.map(([n,d])=>`<div>${rmPill(n)}<span class="small muted">${d}</span></div>`).join('')}</div>
 ${rm().length?rm().map(p=>{const done=p.items.filter(i=>i.status==='Completed').length;return `<div class="panel rm-phase"><h2>${esc(p.title)}</h2>${p.desc?`<p>${esc(p.desc)}</p>`:''}${p.items.length?`<p class="small muted">${done} of ${p.items.length} completed</p><progress max="${p.items.length}" value="${done}" aria-label="Phase progress"></progress><ul class="rm-items">${p.items.map(i=>`<li><div><b>${esc(i.title)}</b>${i.desc?`<br><span class="small muted">${esc(i.desc)}</span>`:''}</div>${rmPill(i.status)}</li>`).join('')}</ul>`:'<p class="muted">Details to follow.</p>'}</div>`}).join(''):empty('The roadmap has not been published yet.')}`);
 
