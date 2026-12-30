@@ -689,6 +689,7 @@ const questionsFor=s=>{
  if(own.length)return own.slice(0,15);
  return [...QCOMMON,...(QS[String(s.position||'').trim().toLowerCase()]||['What experience do you have that suits this position?','What would you work on first?','Describe how you have worked as part of a team.'])];
 };
+const answeredBy=q=>q.answered_by?`<p class="small muted">Answered by <b>${esc(q.answered_by)}</b>${q.answered_role?', '+esc(q.answered_role):''}</p>`:'';
 const openRole=s=>!String(s.name||'').trim()&&s.apps!=='Closed';
 
 /* ---------- menu, footer, home ---------- */
@@ -729,7 +730,7 @@ pages.faq=()=>{
  const head=band('faq',`<h1>Frequently Asked Questions</h1><p>Questions from the community, answered by the team.</p>`);
  if(waiting(list))return head+sec(waiting(list));
  const u=user();
- return head+sec(`${list.length?list.map(q=>`<details class="panel faq"><summary><h4>${esc(q.question)}</h4><span class="small muted">Asked by ${esc(q.author||'Anonymous')}, ${day(q.created_at)}</span></summary>${q.answer?rich(q.answer):'<p class="muted">Awaiting an answer.</p>'}</details>`).join(''):empty('No questions have been published yet. Ask the first one below.')}
+ return head+sec(`${list.length?list.map(q=>`<details class="panel faq"><summary><h4>${esc(q.question)}</h4><span class="small muted">Asked by ${esc(q.author||'Anonymous')}, ${day(q.created_at)}</span></summary>${q.answer?rich(q.answer)+answeredBy(q):'<p class="muted">Awaiting an answer.</p>'}</details>`).join(''):empty('No questions have been published yet. Ask the first one below.')}
  <h2 style="margin-top:40px">Ask a question</h2>${F.asked?`<div class="panel"><p><b>Question sent.</b> It will appear here once a moderator approves it.</p><button class="btn" data-act="askAgain">Ask another</button></div>`:
  `<form id="faqForm" class="form"><div class="full"><label for="fq">Your question</label><textarea id="fq" name="q" required minlength="8" maxlength="500"></textarea></div>
  ${u?`<p class="full muted small">Your name (${esc(u.name)}) is shown with the question unless you post anonymously.</p>`:'<div><label for="fn">Your name (optional)</label><input id="fn" name="who" maxlength="30"></div>'}
@@ -780,7 +781,7 @@ dash.faq=()=>{
  if(waiting(list))return waiting(list);
  const show=F.fs||'Pending',l=list.filter(q=>q.status===show);
  return `<div class="filters"><select data-f="fs" aria-label="Status">${opts([['Pending',`Waiting for approval (${list.filter(q=>q.status==='Pending').length})`],'Published','Hidden'],show)}</select></div>`
- +(l.map(q=>`<form class="panel rm-phase" data-faq="${esc(q.id)}"><p class="small muted">${esc(q.author||'Anonymous')}, ${day(q.created_at)}</p><h4>${esc(q.question)}</h4><label for="fa-${esc(q.id)}">Answer</label><textarea id="fa-${esc(q.id)}" name="answer" maxlength="3000">${esc(q.answer)}</textarea><div class="row" style="margin-top:12px">${q.status!=='Published'?'<button class="btn primary" value="Published">Publish</button>':'<button class="btn primary" value="Published">Save answer</button>'}${q.status!=='Hidden'?'<button class="btn" value="Hidden">Hide</button>':''}${act('delFaq',q.id,edit?.confirm===q.id?'Confirm delete':'Delete','danger')}</div></form>`).join('')||empty('Nothing here.'));
+ +(l.map(q=>`<form class="panel rm-phase" data-faq="${esc(q.id)}"><p class="small muted">${esc(q.author||'Anonymous')}, ${day(q.created_at)}</p><h4>${esc(q.question)}</h4><label for="fa-${esc(q.id)}">Answer</label><textarea id="fa-${esc(q.id)}" name="answer" maxlength="3000">${esc(q.answer)}</textarea>${answeredBy(q)}<div class="row" style="margin-top:12px">${q.status!=='Published'?'<button class="btn primary" value="Published">Publish</button>':'<button class="btn primary" value="Published">Save answer</button>'}${q.status!=='Hidden'?'<button class="btn" value="Hidden">Hide</button>':''}${act('delFaq',q.id,edit?.confirm===q.id?'Confirm delete':'Delete','danger')}</div></form>`).join('')||empty('Nothing here.'));
 };
 dash.applications=()=>{
  const list=get('dapps',()=>sb.from('applications').select('*').order('created_at',{ascending:false}).limit(200));
@@ -794,7 +795,9 @@ dash.settings=()=>{const h=settings0();if(!can('web.settings'))return h;
  return h.replace('<div class="full row">',select('devBanner','"Currently in Development" notice on homepage',[['on','Shown'],['off','Hidden']],db.settings.devBanner||'on')+field('devNotice','Notice text',db.settings.devNotice||'Features, content and dates may change.','text','maxlength="200"')+'<div class="full row">')};
 const staff0=dash.staff;
 dash.staff=()=>{const h=staff0();if(!isEd('staff'))return h;const s=db.staff.find(x=>x.id===edit.id)||{};
- return h.replace('<div class="full row">',select('apps','Applications when this position is vacant',['Open','Closed'],s.apps||'Open')+field('questions','Application questions, one per line (up to 15)',s.questions||(s.position?questionsFor(s).join('\n'):''),'area','style="min-height:220px"')+'<div class="full row">')};
+ const accounts=[['','Not linked'],...db.users.map(u=>[u.id,u.name])];
+ if(s.account&&!db.users.some(u=>u.id===s.account))accounts.push([s.account,'Linked account']);
+ return h.replace('<div class="full row">',select('account','Linked website account (shown on FAQ answers)',accounts,s.account||'')+select('apps','Applications when this position is vacant',['Open','Closed'],s.apps||'Open')+field('questions','Application questions, one per line (up to 15)',s.questions||(s.position?questionsFor(s).join('\n'):''),'area','style="min-height:220px"')+'<div class="full row">')};
 
 /* ---------- actions and forms ---------- */
 const removeRow=(table_,id,message)=>{if(edit?.confirm!==id){edit={confirm:id};render();return}write(sb.from(table_).delete().eq('id',id).select('id'),message)};
