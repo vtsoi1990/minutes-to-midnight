@@ -82,6 +82,12 @@ header .wrap{max-width:1360px;gap:12px}
 header .mark{font-size:1.1rem;letter-spacing:.08em}
 header nav>a,header .drop>button{padding-left:7px;padding-right:7px;font-size:.95rem;white-space:nowrap}
 header nav>.btn{padding:6px 10px}
+.devbar{background:#3a3520;border-bottom:1px solid #6b6134}.devbar .wrap{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;padding-block:10px}.devbar b{font:700 1.15rem var(--head);letter-spacing:.08em;text-transform:uppercase}
+.post,.faq{margin-bottom:20px}.faq summary h4{display:inline;margin-right:12px}.faq[open] summary{margin-bottom:14px}
+.gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}.gallery figure{margin:0;min-width:0}
+.shot{display:block;width:100%;padding:0;border:1px solid var(--line);background:none;cursor:zoom-in}.shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out}.zoom img{max-width:100%;max-height:85vh;object-fit:contain}
+ol{padding-left:20px}
 </style></head><body>
 <header><div class="wrap" id="hdr"></div></header>
 <main id="app"></main>
@@ -149,8 +155,10 @@ const need=(...p)=>{if(can(...p))return true;toast('Your demo role does not have
 
 /* Original vector scenes, standing in until licensed period photographs are added */
 function scene(k){
- /* Roadmap and Staff use the Player Reports picture until they are given their own. */
- const src=db.settings.images[k]||((k==='roadmap'||k==='staff')&&db.settings.images.command);
+ /* Newer pages borrow an older page's picture until they are given their own. */
+ const BORROW={roadmap:'command',staff:'command',faq:'command',apply:'staff',updates:'armour'};
+ let from=k;while(from&&!db.settings.images[from])from=BORROW[from];
+ const src=from&&db.settings.images[from];
  if(src)return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${esc(src)}" width="1200" height="500" preserveAspectRatio="xMidYMid slice" style="filter:grayscale(.7)"/></svg>`;
  const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
  const tank=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#0f1112"><rect x="0" y="30" width="150" height="28" rx="14"/><path d="M10 30l18-16h95l20 16z"/><path d="M48 14l8-18h48l14 18z"/><rect x="110" y="0" width="90" height="6"/></g>`;
@@ -162,7 +170,8 @@ function scene(k){
  patrol:['#59646c',`<rect y="370" width="1200" height="130" fill="#202426"/>${man(720,250,1.3)}${man(830,265,1.15)}${man(930,240,1.4)}${man(1060,278,1)}<g stroke="#15181a" stroke-width="4">${rep(14,i=>`<path d="M${i*90} 330v80"/>`)}<path d="M0 345H1200M0 375H1200"/></g>`],
  command:['#38454c',`<g stroke="#6f8791" fill="none">${rep(6,i=>`<circle cx="880" cy="220" r="${40+i*45}"/>`)}<path d="M880 0v500M580 220h620"/></g><g fill="#121516">${rep(5,i=>`<rect x="${140+i*220}" y="370" width="170" height="130"/><circle cx="${225+i*220}" cy="350" r="28"/>`)}</g>`],
  east:['#5c4643',`<g fill="#281f1f">${rep(10,i=>`<rect x="${i*125}" y="${190+(i*67)%110}" width="112" height="320"/>`)}</g><g fill="#c49b7c" opacity=".35">${rep(60,i=>`<rect x="${(i*97)%1190}" y="${320+(i*31)%130}" width="8" height="12"/>`)}</g>${tank(720,395,1.2)}`]};
- const [sky,body]=s[k]||s.command;return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1200" height="500" fill="${sky}"/>${body}</svg>`;
+ let d=k;while(!s[d])d=BORROW[d]||'command';
+ const [sky,body]=s[d];return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1200" height="500" fill="${sky}"/>${body}</svg>`;
 }
 const band=(k,html,cls='')=>`<div class="band ${cls}">${scene(k)}<div class="wrap">${html}</div></div>`;
 const sec=(html,cls='')=>`<section class="${cls}"><div class="wrap">${html}</div></section>`;
@@ -352,7 +361,7 @@ settings(){
  if(can('web.home')||all)h+=field('intro','Homepage introduction',s.intro,'area')+field('announce','Homepage announcement',s.announce,'area');
  if(all&&window.MTM)h+=select('reportsOpen','Player reports',[['closed','Closed'],['open','Open']],s.reportsOpen||'closed');
  if(all)h+=field('discord','Discord invite (https)',s.discord,'url')+field('roblox','Roblox group link',s.roblox,'url')+field('game','Game link',s.game,'url')+field('apply','Faction application link',s.apply,'url')+field('logo','Community logo',s.logo,'file')+field('retention','Report retention (days)',s.retention,'number','min="30"')+['rules','privacy','terms','contact'].map(k=>field(k,k[0].toUpperCase()+k.slice(1)+' page text',s[k],'area')).join('');
- if(can('web.images')||all)h+=['wall:Home hero','armour:Directory and NATO panel','east:Warsaw Pact panel','patrol:Recruitment','map:Lore','command:Player Reports','staff:Management Staff','roadmap:Roadmap'].map(x=>{const [k,l]=x.split(':');return field('img_'+k,'Background: '+l,s.images[k],'file')}).join('')+'<p class="full small muted">Upload only public-domain or properly licensed photographs.</p>';
+ if(can('web.images')||all)h+=['wall:Home hero','armour:Directory and NATO panel','east:Warsaw Pact panel','patrol:Recruitment','map:Lore','command:Player Reports','staff:Management Staff','roadmap:Roadmap','updates:Development Updates','faq:FAQ','apply:Staff Applications'].map(x=>{const [k,l]=x.split(':');return field('img_'+k,'Background: '+l,s.images[k],'file')}).join('')+'<p class="full small muted">Upload only public-domain or properly licensed photographs.</p>';
  return editor('settings',h);
 }};
 const permBoxes=(sel,dis)=>Object.entries(PERMS).map(([g,o])=>`<fieldset><legend>${g}</legend>${Object.entries(o).map(([k,l])=>`<label><input type="checkbox" name="perm" value="${k}" ${sel.includes(k)?'checked':''} ${dis(k)?'disabled':''}>${l}</label>`).join('')}</fieldset>`).join('');
@@ -635,5 +644,197 @@ if(clean){
 }
 $('#app').innerHTML=sec(empty('Loading…'));
 load().then(render).catch(e=>{$('#app').innerHTML=sec(empty('The site could not reach its database. '+esc(e.message)))});
+
+/* FAQ, development updates, staff applications and the development notice (live site only). */
+const UCATS=['Announcement','Uniforms','Vehicles','Weapons','Environments','Other'];
+const ASTAT=['New','Under Review','Interview','Accepted','Declined'];
+const canPosts=()=>can('web.home','web.settings'),canFaq=()=>can('mod.view','web.settings'),canApps=()=>can('staff.assign');
+
+/* Small cache, refetched whenever you change page or sign in or out. */
+let C={k:''};
+function get(name,query){
+ const k=route().join('-')+'|'+me;if(C.k!==k)C={k};
+ if(!(name in C)){const box=C;box[name]=null;
+  Promise.resolve(query()).then(({data,error})=>{box[name]=error?{error:error.message}:data},e=>{box[name]={error:e.message}}).then(()=>{if(C===box)render()})}
+ return C[name];
+}
+const waiting=v=>v===null?empty('Loading…'):v&&v.error?empty(/does not exist|schema cache|not find/i.test(v.error)?'This part of the site is not switched on yet.':esc(v.error)):'';
+const refresh=m=>{C={k:''};edit=null;render();if(m)toast(m)};
+async function write(p,message){
+ try{const rows=await must(p);if(Array.isArray(rows)&&!rows.length)throw new Error('You do not have permission to change that.');refresh(message)}
+ catch(e){toast('Not saved: '+e.message)}
+}
+const day=t=>new Date(t).toLocaleDateString('en-GB',{dateStyle:'medium'});
+const pic=(src,alt)=>/^data:image\//.test(src||'')?`<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`:'';
+const shot=(src,alt)=>pic(src,alt)?`<button type="button" class="shot" data-act="zoom" aria-label="Enlarge picture: ${esc(alt)}">${pic(src,alt)}</button>`:'';
+
+/* ---------- application questions, one set per position ---------- */
+const QCOMMON=['Why do you want this position?','What time zone are you in, and roughly how many hours a week can you give?'];
+const QS={
+'community director':['What is your vision for Minutes to Midnight over the next year?','Describe your experience leading a community, group or project.','Two senior staff disagree strongly about the direction of the game. How do you settle it?','How would you keep the team motivated during a slow stretch of development?','Which decisions should be made by you alone, and which by the team?'],
+'community co-director':['How would you support the Community Director while still offering your own view?','Describe a time you took charge of something when the person responsible was away.','You disagree with a decision the Director has already announced. What do you do?','Which area of the community would you want to take ownership of, and why?','How would you keep management informed and organised?'],
+'community moderation lead':['Describe your moderation experience, including group sizes and your role.','A popular long-standing member breaks a rule. How do you handle it?','A player reports a staff member for abusing their permissions. What are your steps?','How would you keep moderators consistent with each other?','When should a matter be escalated, or reported to Discord or Roblox?'],
+'public relations & communications lead':['Write a short announcement (under 100 words) telling the community that a release has been delayed.','What experience do you have with announcements, social media or community outreach?','Negative comments about the game start spreading. How do you respond?','How would you attract new players without overpromising?','How often should the community hear from us, and through which channels?'],
+'events coordinator':['Describe an event you have organised or would like to run for this community.','How would you keep an event fair for both NATO and Warsaw Pact players?','Half the expected players do not turn up. What do you do?','How would you handle someone deliberately disrupting an event?','How far in advance would you plan and announce events?'],
+'recruitment lead':['How would you help a new faction get established?','What should a faction prove before it is approved?','Two factions are competing unfairly for the same recruits. How do you respond?','How would you help new members who do not want to join a faction feel included?','What experience do you have with recruitment or running a group?'],
+'head of historical research':['Which parts of Cold War military history do you know best?','How do you check whether a source is reliable?','The team wants a feature that is fun but historically inaccurate. What do you advise?','Name one common mistake games make about 1980s NATO or Warsaw Pact forces.','How would you organise research so builders and artists can use it?'],
+'lore team':['Write a short in-universe report (80 to 150 words) set in the days after Able Archer 83.','What writing experience do you have? Links to samples are welcome.','How would you keep an alternate history believable?','How would you write about both alliances fairly?','Another writer\u2019s entry contradicts yours. How do you resolve it?'],
+'map design lead':['What experience do you have building in Roblox Studio? Include links to your work.','Which real location from 1980s Europe would make a good first map, and why?','How do you design a map that rewards positioning and teamwork?','How do you keep a detailed map running well on phones and weaker computers?','How would you divide map work between several builders?'],
+'art & branding lead':['Share links to artwork, design or modelling you have made.','Which tools do you use?','How would you describe the visual identity Minutes to Midnight should have?','How do you make sure artwork and assets are original or properly licensed?','How do you handle feedback that asks you to change work you are proud of?'],
+'head of quality assurance & testing':['What testing experience do you have?','Write an example bug report for a weapon that fires through walls.','How would you recruit and organise testers?','How do you decide which bugs must be fixed before release?','A developer says your bug is not a problem. What do you do?'],
+'server administrator':['What experience do you have running Discord or game servers?','How would you protect staff accounts and permissions?','The server is being raided. What are your first steps?','Who should have administrator access, and why?','How would you record and hand over changes so others can manage without you?'],
+'technical support':['What technical problems are you comfortable helping with?','A member says the game will not load. What do you ask them?','How do you explain something technical to someone who is new to it?','What would you do with a problem you cannot solve?','A member offers you their password so you can fix an issue. How do you respond?']};
+const questionsFor=s=>{
+ const own=String(s.questions||'').split('\n').map(x=>x.trim().slice(0,300)).filter(Boolean);
+ if(own.length)return own.slice(0,15);
+ return [...QCOMMON,...(QS[String(s.position||'').trim().toLowerCase()]||['What experience do you have that suits this position?','What would you work on first?','Describe how you have worked as part of a team.'])];
+};
+const openRole=s=>!String(s.name||'').trim()&&s.apps!=='Closed';
+
+/* ---------- menu, footer, home ---------- */
+const chrome0=chrome;
+chrome=p=>{chrome0(p);
+ $('#nav a[href="#roadmap"]')?.insertAdjacentHTML('afterend',`<a href="#updates" class="${p==='updates'?'on':''}">Updates</a><a href="#faq" class="${p==='faq'?'on':''}">FAQ</a>`);
+ $('#ftr a[href="#roadmap"]')?.insertAdjacentHTML('afterend','<a href="#updates">Development Updates</a><a href="#faq">FAQ</a><a href="#apply">Staff Applications</a>');
+};
+const home0=pages.home;
+pages.home=()=>{
+ let next='';try{next=sessionStorage.getItem('mtm-next')||''}catch(e){}
+ if(me&&next){try{sessionStorage.removeItem('mtm-next')}catch(e){}if(/^\/apply(-[A-Za-z0-9_-]+)?$|^\/faq$/.test(next))setTimeout(()=>go(next.slice(1)))}
+ const s=db.settings,recent=get('recent',()=>sb.from('posts').select('id,title,category,cover,created_at').eq('published',true).order('created_at',{ascending:false}).limit(3));
+ let h=home0();
+ if(Array.isArray(recent)&&recent.length){
+  const block=sec(`<h2>Recent Development</h2><div class="grid">${recent.map(p=>`<article class="panel">${pic(p.cover,p.title).replace('<img','<img class="cover"')}<p class="small muted">${esc(p.category)} · ${day(p.created_at)}</p><h4>${esc(p.title)}</h4></article>`).join('')}</div><p style="margin-top:20px"><a class="btn" href="#updates">See all updates</a></p>`);
+  const at=h.lastIndexOf('<section');h=h.slice(0,at)+block+h.slice(at);
+ }
+ const notice=s.devBanner==='off'?'':`<div class="devbar"><div class="wrap"><b>Currently in Development</b><span>${esc(s.devNotice||'Features, content and dates may change.')}</span><a href="#roadmap">View the roadmap</a></div></div>`;
+ return notice+h;
+};
+
+/* ---------- development updates and gallery ---------- */
+pages.updates=()=>{
+ const n=+F.n||8,list=get('posts'+n,()=>sb.from('posts').select('*').eq('published',true).order('created_at',{ascending:false}).limit(n));
+ const head=band('updates',`<h1>Development Updates</h1><p>Screenshots, finished assets and announcements from the team.</p>`);
+ if(waiting(list))return head+sec(waiting(list));
+ const l=list.filter(p=>!F.ucat||p.category===F.ucat),gallery=F.uview==='Gallery';
+ const shots=l.flatMap(p=>(p.images||[]).map(i=>`<figure>${shot(i,p.title)}<figcaption class="small muted">${esc(p.title)}</figcaption></figure>`));
+ const body=gallery?(shots.length?`<div class="gallery">${shots.join('')}</div>`:empty('No pictures here yet.'))
+  :(l.length?l.map(p=>`<article class="panel post"><p class="small muted">${esc(p.category)} · ${day(p.created_at)}</p><h2>${esc(p.title)}</h2>${rich(p.body)}${p.images?.length?`<div class="gallery">${p.images.map(i=>shot(i,p.title)).join('')}</div>`:''}</article>`).join(''):empty('No updates posted yet.'));
+ return head+sec(`<div class="filters"><select data-f="ucat" aria-label="Category">${opts([['','All categories'],...UCATS],F.ucat)}</select><select data-f="uview" aria-label="View">${opts([['','Posts'],'Gallery'],F.uview)}</select></div>${body}${list.length===n?`<p style="margin-top:20px"><button class="btn" data-act="older">Load older updates</button></p>`:''}`);
+};
+
+/* ---------- FAQ ---------- */
+pages.faq=()=>{
+ const list=get('faq',()=>sb.from('faq').select('*').eq('status','Published').order('created_at',{ascending:false}).limit(100));
+ const head=band('faq',`<h1>Frequently Asked Questions</h1><p>Questions from the community, answered by the team.</p>`);
+ if(waiting(list))return head+sec(waiting(list));
+ const u=user();
+ return head+sec(`${list.length?list.map(q=>`<details class="panel faq"><summary><h4>${esc(q.question)}</h4><span class="small muted">Asked by ${esc(q.author||'Anonymous')}, ${day(q.created_at)}</span></summary>${q.answer?rich(q.answer):'<p class="muted">Awaiting an answer.</p>'}</details>`).join(''):empty('No questions have been published yet. Ask the first one below.')}
+ <h2 style="margin-top:40px">Ask a question</h2>${F.asked?`<div class="panel"><p><b>Question sent.</b> It will appear here once a moderator approves it.</p><button class="btn" data-act="askAgain">Ask another</button></div>`:
+ `<form id="faqForm" class="form"><div class="full"><label for="fq">Your question</label><textarea id="fq" name="q" required minlength="8" maxlength="500"></textarea></div>
+ ${u?`<p class="full muted small">Your name (${esc(u.name)}) is shown with the question unless you post anonymously.</p>`:'<div><label for="fn">Your name (optional)</label><input id="fn" name="who" maxlength="30"></div>'}
+ <div class="full"><label><input type="checkbox" name="anon">Post anonymously (no name or account is saved with your question)</label></div>
+ <div class="full"><button class="btn primary">Send question</button></div></form>`}`);
+};
+
+/* ---------- management staff and applications ---------- */
+pages.staff=()=>band('staff',`<h1>Management Staff</h1><p>Who is responsible for what. Website permissions are managed separately from these public titles.</p>${db.staff.some(openRole)?'<a class="btn primary" href="#apply">View open positions</a>':''}`)
+ +sec([...new Set(db.staff.map(s=>s.dept))].map(d=>`<h2 style="margin-top:28px">${esc(d)}</h2><div class="grid">${db.staff.filter(s=>s.dept===d).map(s=>`<div class="panel"><div class="row" style="flex-wrap:nowrap">${s.avatar?`<img class="insignia" src="${esc(s.avatar)}" alt="">`:'<div class="insignia" aria-hidden="true">—</div>'}<div><h4 style="margin:0">${esc(s.position)}</h4><span class="${s.name?'':'muted'}">${esc(s.name||'Position Vacant')}</span></div></div><p style="margin-top:10px">${esc(s.desc)}</p>${s.discord?`<p class="small muted">Discord: ${esc(s.discord)}</p>`:''}${openRole(s)?`<a class="btn" href="#apply-${esc(s.id)}">Apply</a>`:''}</div>`).join('')}</div>`).join(''));
+
+pages.apply=id=>{
+ const u=user();
+ const mine=u?get('mine',()=>sb.from('applications').select('*').eq('user_id',me).order('created_at',{ascending:false})):[];
+ const role=id&&db.staff.find(s=>s.id===id&&openRole(s));
+ const head=band('apply',`<h1>${role?esc(role.position):'Staff Applications'}</h1><p>${role?esc(role.desc):'Help run Minutes to Midnight. These positions are open now.'}</p>`);
+ if(waiting(mine))return head+sec(waiting(mine));
+ if(!id){
+  const open=db.staff.filter(openRole);
+  return head+sec(`${open.length?`<div class="grid">${open.map(s=>`<div class="panel"><p class="small muted">${esc(s.dept)}</p><h4>${esc(s.position)}</h4><p>${esc(s.desc)}</p><a class="btn primary" href="#apply-${esc(s.id)}">Apply</a></div>`).join('')}</div>`:empty('There are no open positions at the moment.')}
+  ${mine.length?`<h2 style="margin-top:36px">Your applications</h2>${table(['Position','Sent','Status',''],mine.map(a=>[esc(a.position),day(a.created_at),esc(a.status),act('withdrawApp',a.id,edit?.confirm===a.id?'Confirm withdraw':'Withdraw','danger')]),'')}`:''}`);
+ }
+ const back='<p style="margin-top:24px"><a href="#apply">All open positions</a></p>';
+ if(!role)return head+sec(empty('This position is not open for applications.')+back);
+ const qs=questionsFor(role);
+ if(!u)return head+sec(`<div class="panel"><p>Sign in with Discord to apply. Here is what you will be asked:</p><ol>${qs.map(q=>`<li>${esc(q)}</li>`).join('')}</ol><button class="btn primary" data-act="signin">Continue with Discord</button></div>`+back);
+ if(mine.some(a=>a.staff_id===id&&!['Accepted','Declined'].includes(a.status)))return head+sec(empty('Your application for this position is in. You can follow its status on the Staff Applications page.')+back);
+ return head+sec(`<form id="applyForm" class="form" data-role="${esc(role.id)}"><p class="full muted">Applying as <b>${esc(u.name)}</b>. Don't include your real full name, address, school or other private details.</p>
+ <div class="full"><label for="ar">Your Roblox username</label><input id="ar" name="roblox" required minlength="3" maxlength="20" pattern="[A-Za-z0-9]+(_[A-Za-z0-9]+)?" value="${esc(u.roblox)}" style="max-width:320px"></div>
+ ${qs.map((q,i)=>`<div class="full"><label for="aq${i}">${i+1}. ${esc(q)}</label><textarea id="aq${i}" name="q${i}" data-q="${esc(q)}" required maxlength="2000"></textarea></div>`).join('')}
+ <div class="full"><label><input type="checkbox" required>I am at least 13, these answers are my own, and I agree that the management team can read them.</label></div>
+ <div class="full"><button class="btn primary">Send application</button></div></form>`+back);
+};
+
+/* ---------- staff dashboard ---------- */
+SECTIONS.splice(SECTIONS.findIndex(x=>x[0]==='roadmap')+1,0,['updates','Development Updates',canPosts],['faq','FAQ Questions',canFaq],['applications','Applications',canApps]);
+dash.updates=()=>{
+ const list=get('dposts',()=>sb.from('posts').select('*').order('created_at',{ascending:false}).limit(30));
+ if(waiting(list))return waiting(list);
+ if(isEd('post')){const p=list.find(x=>x.id===edit.id)||{category:'Announcement',published:true,images:[]};
+  return `<form id="postForm" class="panel form">${field('title','Title',p.title,'text','required maxlength="120"')}${select('category','Category',UCATS,p.category)}${select('published','Visibility',[['yes','Published'],['no','Draft (hidden)']],p.published?'yes':'no')}${field('body','Text',p.body,'area','maxlength="6000"')}
+  <div class="full"><label for="pf">Pictures (up to 6)${p.images?.length?` — choosing new ones replaces the current ${p.images.length}`:''}</label><input id="pf" name="files" type="file" multiple accept="image/png,image/jpeg,image/webp">${p.images?.length?'<label><input type="checkbox" name="clear">Remove all pictures</label>':''}</div>
+  <div class="full row"><button class="btn primary">Save</button><button type="button" class="btn" data-act="cancel">Cancel</button></div></form>`;}
+ return newBtn('post','New update')+table(['Title','Category','Date','Visibility',''],list.map(p=>[esc(p.title),esc(p.category),day(p.created_at),p.published?'Published':'Draft',`<div class="row">${act('edit','post:'+p.id,'Edit')}${act('delPost',p.id,edit?.confirm===p.id?'Confirm delete':'Delete','danger')}</div>`]),'No updates yet.');
+};
+dash.faq=()=>{
+ const list=get('dfaq',()=>sb.from('faq').select('*').order('created_at',{ascending:false}).limit(200));
+ if(waiting(list))return waiting(list);
+ const show=F.fs||'Pending',l=list.filter(q=>q.status===show);
+ return `<div class="filters"><select data-f="fs" aria-label="Status">${opts([['Pending',`Waiting for approval (${list.filter(q=>q.status==='Pending').length})`],'Published','Hidden'],show)}</select></div>`
+ +(l.map(q=>`<form class="panel rm-phase" data-faq="${esc(q.id)}"><p class="small muted">${esc(q.author||'Anonymous')}, ${day(q.created_at)}</p><h4>${esc(q.question)}</h4><label for="fa-${esc(q.id)}">Answer</label><textarea id="fa-${esc(q.id)}" name="answer" maxlength="3000">${esc(q.answer)}</textarea><div class="row" style="margin-top:12px">${q.status!=='Published'?'<button class="btn primary" value="Published">Publish</button>':'<button class="btn primary" value="Published">Save answer</button>'}${q.status!=='Hidden'?'<button class="btn" value="Hidden">Hide</button>':''}${act('delFaq',q.id,edit?.confirm===q.id?'Confirm delete':'Delete','danger')}</div></form>`).join('')||empty('Nothing here.'));
+};
+dash.applications=()=>{
+ const list=get('dapps',()=>sb.from('applications').select('*').order('created_at',{ascending:false}).limit(200));
+ if(waiting(list))return waiting(list);
+ const l=list.filter(a=>!F.as||a.status===F.as);
+ return `<div class="filters"><select data-f="as" aria-label="Status">${opts([['','All statuses'],...ASTAT],F.as)}</select></div>`
+ +(l.map(a=>`<div class="panel rm-phase"><h4>${esc(a.position)}</h4><p class="small muted">Discord: ${esc(a.applicant)} · Roblox: ${esc(a.roblox)} · ${day(a.created_at)}</p><div class="row"><select data-app="${esc(a.id)}" aria-label="Status of application from ${esc(a.applicant)}" style="width:auto">${opts(ASTAT,a.status)}</select>${act('delApp',a.id,edit?.confirm===a.id?'Confirm delete':'Delete','danger')}</div><details style="margin-top:12px"><summary>Read answers</summary>${(Array.isArray(a.answers)?a.answers:[]).map(x=>`<p style="margin-top:12px"><b>${esc(x.q)}</b><br>${esc(x.a).replace(/\n/g,'<br>')}</p>`).join('')}</details></div>`).join('')||empty('No applications yet.'));
+};
+const settings0=dash.settings;
+dash.settings=()=>{const h=settings0();if(!can('web.settings'))return h;
+ return h.replace('<div class="full row">',select('devBanner','"Currently in Development" notice on homepage',[['on','Shown'],['off','Hidden']],db.settings.devBanner||'on')+field('devNotice','Notice text',db.settings.devNotice||'Features, content and dates may change.','text','maxlength="200"')+'<div class="full row">')};
+const staff0=dash.staff;
+dash.staff=()=>{const h=staff0();if(!isEd('staff'))return h;const s=db.staff.find(x=>x.id===edit.id)||{};
+ return h.replace('<div class="full row">',select('apps','Applications when this position is vacant',['Open','Closed'],s.apps||'Open')+field('questions','Application questions, one per line (up to 15)',s.questions||(s.position?questionsFor(s).join('\n'):''),'area','style="min-height:220px"')+'<div class="full row">')};
+
+/* ---------- actions and forms ---------- */
+const removeRow=(table_,id,message)=>{if(edit?.confirm!==id){edit={confirm:id};render();return}write(sb.from(table_).delete().eq('id',id).select('id'),message)};
+Object.assign(actions,{
+ older:()=>{F.n=(+F.n||8)+8;render()},
+ askAgain:()=>{delete F.asked;render()},
+ delPost:v=>removeRow('posts',v,'Update deleted.'),
+ delFaq:v=>removeRow('faq',v,'Question deleted.'),
+ delApp:v=>removeRow('applications',v,'Application deleted.'),
+ withdrawApp:v=>removeRow('applications',v,'Application withdrawn.'),
+ zoom:(v,el)=>{const d=document.createElement('div');d.className='zoom';d.tabIndex=0;d.innerHTML=`<img src="${esc(el.querySelector('img').src)}" alt=""><span>Click to close</span>`;
+  const shut=()=>{d.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape')shut()};d.onclick=shut;addEventListener('keydown',key);addEventListener('popstate',shut,{once:true});document.body.append(d);d.focus()}
+});
+const signin0=actions.signin;
+actions.signin=()=>{try{sessionStorage.setItem('mtm-next',location.pathname)}catch(e){}return signin0()};
+async function thumb(url){
+ const b=await createImageBitmap(await (await fetch(url)).blob()),k=Math.min(1,480/b.width),c=document.createElement('canvas');
+ c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/webp',.7);
+}
+let sending=false;
+document.addEventListener('submit',async e=>{
+ const f=e.target,isMine=f.id==='faqForm'||f.id==='applyForm'||f.id==='postForm'||f.dataset.faq;
+ if(!isMine)return;e.preventDefault();
+ const d=new FormData(f),button=e.submitter;if(sending)return;sending=true;if(button)button.disabled=true;
+ try{
+  if(f.id==='faqForm'){await must(sb.rpc('post_question',{q:d.get('q'),who:d.get('who')||'',anon:d.has('anon')}));F.asked=1;render()}
+  if(f.id==='applyForm'){await must(sb.rpc('submit_application',{sid:f.dataset.role,rbx:d.get('roblox').trim(),ans:[...f.querySelectorAll('textarea[data-q]')].map(t=>({q:t.dataset.q,a:t.value.trim()}))}));go('apply');refresh('Application sent.')}
+  if(f.dataset.faq)await write(sb.from('faq').update({answer:d.get('answer').trim(),status:button?.value||'Published'}).eq('id',f.dataset.faq).select('id'),'Saved.');
+  if(f.id==='postForm'){
+   const files=[...f.querySelector('input[type=file]').files];if(files.length>6)throw new Error('Choose up to 6 pictures.');
+   const row={title:d.get('title').trim(),category:d.get('category'),body:d.get('body').trim(),published:d.get('published')==='yes'};
+   const images=[];for(const file of files){const i=await image(file);if(i)images.push(i)}
+   if(images.length){row.images=images;row.cover=await thumb(images[0])}else if(d.has('clear')){row.images=[];row.cover=''}
+   await write(edit.id==='new'?sb.from('posts').insert(row):sb.from('posts').update(row).eq('id',edit.id).select('id'),'Saved.');
+  }
+ }catch(err){toast(err.message||'That could not be sent.')}
+ finally{sending=false;if(button)button.disabled=false}
+});
+document.addEventListener('change',e=>{
+ const id=e.target.dataset.app;if(id)write(sb.from('applications').update({status:e.target.value}).eq('id',id).select('id'),'Status updated.');
+});
 </script>
 </body></html>
