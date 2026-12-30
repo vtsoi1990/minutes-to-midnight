@@ -328,7 +328,7 @@ reports(){
  const r=isEd('report')&&visibleReports().find(x=>x.id===edit.id);
  if(r){const mods=db.users.filter(u=>permsOf(u).has('mod.view')&&(r.cat!=='Staff misconduct'||permsOf(u).has('mod.restricted')));
   return `<div class="panel"><h3>${esc(r.id)} · ${esc(r.cat)}</h3><p>Submitted ${fmt(r.t)}<br>Reporter: ${esc(r.reporter)} ${esc(r.reporterDc)}<br>Reported: ${esc(r.target)} ${esc(r.targetDc)}<br>Incident: ${esc(r.date)} ${esc(r.time)}, ${esc(r.place)}</p><p>${esc(r.desc)}</p><p>Evidence: ${esc(r.links||'No links')}</p>${r.file?`<img src="${esc(r.file)}" alt="Evidence attachment">`:''}</div>`
-  +editor('report',select('mod','Assigned moderator',[['','Unassigned'],...mods.map(u=>[u.id,u.name])],r.mod)+select('status','Status',RSTAT.filter(s=>s===r.status||(s==='Escalated'?can('mod.escalate'):['Resolved','Dismissed','Closed'].includes(s)?can('mod.close'):true)),r.status)+field('resolution','Resolution',r.resolution,'area')+field('note','Add internal note','','area'))
+  +editor('report',select('mod','Assigned moderator',[['','Unassigned'],...mods.map(u=>[u.id,u.name])],r.mod)+select('status','Status',RSTAT.filter(s=>s===r.status||(s==='Escalated'?can('mod.escalate'):['Resolved','Dismissed','Closed'].includes(s)?can('mod.close'):true)),r.status)+field('resolution','Outcome / actions taken (the reporter can be sent this)',r.resolution,'area')+field('note','Add internal note','','area'))
   +`<h4>Internal notes</h4>${r.notes.map(n=>`<p><span class="small muted">${fmt(n.t)}, ${esc(n.who)}</span><br>${esc(n.text)}</p>`).join('')||'<p class="muted">No notes.</p>'}`;}
  const l=visibleReports().filter(r=>(!F.rs||r.status===F.rs)&&(!F.rq||(r.id+r.reporter+r.target+r.cat).toLowerCase().includes(F.rq.toLowerCase())));
  return `<p class="muted">${window.MTM?'':'Test reports from this browser only. '}Retention setting: ${esc(db.settings.retention)} days after closure.</p><div class="filters"><input id="rq" data-f="rq" placeholder="Search" aria-label="Search reports" value="${esc(F.rq||'')}"><select data-f="rs" aria-label="Status">${opts([['','All statuses'],...RSTAT],F.rs)}</select></div>`+table(['Reference','Category','Reported','Status',''],l.map(r=>[esc(r.id),esc(r.cat),esc(r.target),r.status,`<div class="row">${act('edit','report:'+r.id,'Open')}${can('mod.manage')&&r.status==='Closed'?act('delReport',r.id,edit?.confirm===r.id?'Confirm delete':'Delete','danger'):''}</div>`]),'No reports. Submit a test one from the Player Reports page.');
@@ -690,6 +690,7 @@ const questionsFor=s=>{
  return [...QCOMMON,...(QS[String(s.position||'').trim().toLowerCase()]||['What experience do you have that suits this position?','What would you work on first?','Describe how you have worked as part of a team.'])];
 };
 const answeredBy=q=>q.answered_by?`<p class="small muted">Answered by <b>${esc(q.answered_by)}</b>${q.answered_role?', '+esc(q.answered_role):''}</p>`:'';
+const dmNeeds='You need to be in our Discord server, with direct messages from server members allowed.';
 const openRole=s=>!String(s.name||'').trim()&&s.apps!=='Closed';
 
 /* ---------- menu, footer, home ---------- */
@@ -701,7 +702,7 @@ chrome=p=>{chrome0(p);
 const home0=pages.home;
 pages.home=()=>{
  let next='';try{next=sessionStorage.getItem('mtm-next')||''}catch(e){}
- if(me&&next){try{sessionStorage.removeItem('mtm-next')}catch(e){}if(/^\/apply(-[A-Za-z0-9_-]+)?$|^\/faq$/.test(next))setTimeout(()=>go(next.slice(1)))}
+ if(me&&next){try{sessionStorage.removeItem('mtm-next')}catch(e){}if(/^\/apply(-[A-Za-z0-9_-]+)?$|^\/(faq|reports)$/.test(next))setTimeout(()=>go(next.slice(1)))}
  const s=db.settings,recent=get('recent',()=>sb.from('posts').select('id,title,category,cover,created_at').eq('published',true).order('created_at',{ascending:false}).limit(3));
  let h=home0();
  if(Array.isArray(recent)&&recent.length){
@@ -733,10 +734,17 @@ pages.faq=()=>{
  return head+sec(`${list.length?list.map(q=>`<details class="panel faq"><summary><h4>${esc(q.question)}</h4><span class="small muted">Asked by ${esc(q.author||'Anonymous')}, ${day(q.created_at)}</span></summary>${q.answer?rich(q.answer)+answeredBy(q):'<p class="muted">Awaiting an answer.</p>'}</details>`).join(''):empty('No questions have been published yet. Ask the first one below.')}
  <h2 style="margin-top:40px">Ask a question</h2>${F.asked?`<div class="panel"><p><b>Question sent.</b> It will appear here once a moderator approves it.</p><button class="btn" data-act="askAgain">Ask another</button></div>`:
  `<form id="faqForm" class="form"><div class="full"><label for="fq">Your question</label><textarea id="fq" name="q" required minlength="8" maxlength="500"></textarea></div>
- ${u?`<p class="full muted small">Your name (${esc(u.name)}) is shown with the question unless you post anonymously.</p>`:'<div><label for="fn">Your name (optional)</label><input id="fn" name="who" maxlength="30"></div>'}
- <div class="full"><label><input type="checkbox" name="anon">Post anonymously (no name or account is saved with your question)</label></div>
+ ${u?`<p class="full muted small">Our Discord bot will DM you when your question is published and answered. ${dmNeeds} Your name (${esc(u.name)}) is shown with the question unless you post anonymously.</p>`
+ :'<p class="full muted small">Want a DM when it is answered? <button type="button" class="btn" data-act="signin">Sign in with Discord</button> first.</p><div><label for="fn">Your name (optional)</label><input id="fn" name="who" maxlength="30"></div>'}
+ <div class="full"><label><input type="checkbox" name="anon">Post anonymously</label><p class="small muted" style="margin:4px 0 0">${u?'Your name is not shown, and moderators and managers cannot see who asked. <b>You will still get the DM.</b> To do that, your account is stored privately until the answer is sent.':'Your name is not shown or saved.'}</p></div>
  <div class="full"><button class="btn primary">Send question</button></div></form>`}`);
 };
+
+/* ---------- player reports: say who gets updates ---------- */
+const reports0=pages.reports;
+pages.reports=()=>reports0().replace('<form id="reportForm"',`<div class="panel" style="margin-bottom:24px">${user()?`Our Discord bot will DM you updates about your report: when it is received, who is assigned and the outcome. ${dmNeeds}`:'<p>Want updates by Discord DM? Sign in before you send your report.</p><button type="button" class="btn" data-act="signin">Sign in with Discord</button>'}</div><form id="reportForm"`);
+const dreports0=dash.reports;
+dash.reports=()=>(isEd('report')?'<p class="muted">Assigning a moderator, changing the status and writing an outcome are sent by Discord DM to a signed-in reporter after about 2 minutes. Internal notes are never sent.</p>':'')+dreports0();
 
 /* ---------- management staff and applications ---------- */
 pages.staff=()=>band('staff',`<h1>Management Staff</h1><p>Who is responsible for what. Website permissions are managed separately from these public titles.</p>${db.staff.some(openRole)?'<a class="btn primary" href="#apply">View open positions</a>':''}`)
@@ -758,7 +766,7 @@ pages.apply=id=>{
  const qs=questionsFor(role);
  if(!u)return head+sec(`<div class="panel"><p>Sign in with Discord to apply. Here is what you will be asked:</p><ol>${qs.map(q=>`<li>${esc(q)}</li>`).join('')}</ol><button class="btn primary" data-act="signin">Continue with Discord</button></div>`+back);
  if(mine.some(a=>a.staff_id===id&&!['Accepted','Declined'].includes(a.status)))return head+sec(empty('Your application for this position is in. You can follow its status on the Staff Applications page.')+back);
- return head+sec(`<form id="applyForm" class="form" data-role="${esc(role.id)}"><p class="full muted">Applying as <b>${esc(u.name)}</b>. Don't include your real full name, address, school or other private details.</p>
+ return head+sec(`<form id="applyForm" class="form" data-role="${esc(role.id)}"><p class="full muted">Applying as <b>${esc(u.name)}</b>. Our Discord bot will DM you when your application's status changes. ${dmNeeds} Don't include your real full name, address, school or other private details.</p>
  <div class="full"><label for="ar">Your Roblox username</label><input id="ar" name="roblox" required minlength="3" maxlength="20" pattern="[A-Za-z0-9]+(_[A-Za-z0-9]+)?" value="${esc(u.roblox)}" style="max-width:320px"></div>
  ${qs.map((q,i)=>`<div class="full"><label for="aq${i}">${i+1}. ${esc(q)}</label><textarea id="aq${i}" name="q${i}" data-q="${esc(q)}" required maxlength="2000"></textarea></div>`).join('')}
  <div class="full"><label><input type="checkbox" required>I am at least 13, these answers are my own, and I agree that the management team can read them.</label></div>
@@ -787,12 +795,12 @@ dash.applications=()=>{
  const list=get('dapps',()=>sb.from('applications').select('*').order('created_at',{ascending:false}).limit(200));
  if(waiting(list))return waiting(list);
  const l=list.filter(a=>!F.as||a.status===F.as);
- return `<div class="filters"><select data-f="as" aria-label="Status">${opts([['','All statuses'],...ASTAT],F.as)}</select></div>`
+ return `<p class="muted">Changing a status sends the applicant a Discord DM after about 2 minutes, so you have time to correct a mis-click.</p><div class="filters"><select data-f="as" aria-label="Status">${opts([['','All statuses'],...ASTAT],F.as)}</select></div>`
  +(l.map(a=>`<div class="panel rm-phase"><h4>${esc(a.position)}</h4><p class="small muted">Discord: ${esc(a.applicant)} · Roblox: ${esc(a.roblox)} · ${day(a.created_at)}</p><div class="row"><select data-app="${esc(a.id)}" aria-label="Status of application from ${esc(a.applicant)}" style="width:auto">${opts(ASTAT,a.status)}</select>${act('delApp',a.id,edit?.confirm===a.id?'Confirm delete':'Delete','danger')}</div><details style="margin-top:12px"><summary>Read answers</summary>${(Array.isArray(a.answers)?a.answers:[]).map(x=>`<p style="margin-top:12px"><b>${esc(x.q)}</b><br>${esc(x.a).replace(/\n/g,'<br>')}</p>`).join('')}</details></div>`).join('')||empty('No applications yet.'));
 };
 const settings0=dash.settings;
 dash.settings=()=>{const h=settings0();if(!can('web.settings'))return h;
- return h.replace('<div class="full row">',select('devBanner','"Currently in Development" notice on homepage',[['on','Shown'],['off','Hidden']],db.settings.devBanner||'on')+field('devNotice','Notice text',db.settings.devNotice||'Features, content and dates may change.','text','maxlength="200"')+'<div class="full row">')};
+ return h.replace('<div class="full row">',select('devBanner','"Currently in Development" notice on homepage',[['on','Shown'],['off','Hidden']],db.settings.devBanner||'on')+field('devNotice','Notice text',db.settings.devNotice||'Features, content and dates may change.','text','maxlength="200"')+[['review','under review'],['interview','interview'],['accepted','accepted'],['declined','declined']].map(([k,l])=>field('dm_'+k,`Bot message: application ${l} (blank = standard; {position} is replaced)`,db.settings['dm_'+k]||'','area','maxlength="1000"')).join('')+'<div class="full row">')};
 const staff0=dash.staff;
 dash.staff=()=>{const h=staff0();if(!isEd('staff'))return h;const s=db.staff.find(x=>x.id===edit.id)||{};
  const accounts=[['','Not linked'],...db.users.map(u=>[u.id,u.name])];
